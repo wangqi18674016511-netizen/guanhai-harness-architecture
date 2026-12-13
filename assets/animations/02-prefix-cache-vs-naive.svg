@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="100%" height="auto" role="img" aria-label="传统上下文重排打穿缓存 vs 观海 Harness 前缀铁锁与句柄卸载正反对比动画">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fbff"/>
+      <stop offset="100%" stop-color="#eef3fb"/>
+    </linearGradient>
+    <linearGradient id="iceGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e0edff"/>
+      <stop offset="100%" stop-color="#eef6ff"/>
+    </linearGradient>
+    <filter id="sh2" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#0f1c2e" flood-opacity="0.06"/>
+    </filter>
+    <path id="pathNaiveInsert" d="M 480 62 C 300 62, 160 84, 108 134"/>
+    <path id="pathHarnessAnchor" d="M 490 228 C 535 228, 560 260, 568 292"/>
+    <path id="pathFunnel" d="M 800 228 L 800 292"/>
+  </defs>
+
+  <style>
+    .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+
+    /* Naive upper row: shatters red repeatedly */
+    .shatter-1 { animation: missWave 4.4s ease-in-out infinite 0.3s; }
+    .shatter-2 { animation: missWave 4.4s ease-in-out infinite 0.55s; }
+    .shatter-3 { animation: missWave 4.4s ease-in-out infinite 0.8s; }
+    .shatter-4 { animation: missWave 4.4s ease-in-out infinite 1.05s; }
+    .miss-badge { animation: missBadge 4.4s ease-in-out infinite; }
+
+    /* Harness lower row: stays locked green */
+    .hit-glow { animation: hitPulse 4.4s ease-in-out infinite; }
+    .anchor-pop { animation: anchorFlash 4.4s ease-in-out infinite; }
+
+    @keyframes missWave {
+      0%, 22% { fill: #f1f5f9; stroke: #cbd5e1; transform: translateY(0); }
+      35%, 72% { fill: #ffe4e8; stroke: #e11d48; transform: translateY(-2px); }
+      88%, 100% { fill: #f1f5f9; stroke: #cbd5e1; transform: translateY(0); }
+    }
+    @keyframes missBadge {
+      0%, 25% { opacity: 0.35; }
+      38%, 78% { opacity: 1; }
+      100% { opacity: 0.35; }
+    }
+    @keyframes hitPulse {
+      0%, 30%, 100% { stroke: #60a5fa; stroke-width: 1.8; }
+      45%, 75% { stroke: #0d8a56; stroke-width: 2.8; }
+    }
+    @keyframes anchorFlash {
+      0%, 32% { fill: #ffffff; stroke: #93c5fd; }
+      45%, 80% { fill: #fef3c7; stroke: #d97706; }
+      100% { fill: #ffffff; stroke: #93c5fd; }
+    }
+  </style>
+
+  <rect x="2" y="2" width="976" height="406" rx="18" fill="url(#bg2)" stroke="#d5e0ee" stroke-width="1.5"/>
+
+  <text x="28" y="34" class="font" font-size="15.5" font-weight="800" fill="#0f1c2e">上下文窗口正反同屏对比：中途追问约束 &amp; 32 行大返回时，前缀缓存如何保住？</text>
+
+  <!-- ================= UPPER TRACK: NAIVE APPROACH ================= -->
+  <g filter="url(#sh2)">
+    <rect x="24" y="52" width="932" height="142" rx="14" fill="#ffffff" stroke="#f3c6cf" stroke-width="1.5"/>
+    <rect x="38" y="64" width="212" height="22" rx="6" fill="#ffeef1"/>
+    <text x="48" y="79" class="font" font-size="11.5" font-weight="800" fill="#be123c">❌ 传统做法：改写开头 + 全量工具直塞</text>
+
+    <!-- Incoming prompt disruptor badge -->
+    <rect x="385" y="62" width="220" height="24" rx="12" fill="#be123c"/>
+    <text x="495" y="78" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#ffffff">⚡ 追问「不要提某竞品」插进开头</text>
+
+    <g class="miss-badge">
+      <rect x="742" y="63" width="198" height="23" rx="6" fill="#e11d48"/>
+      <text x="841" y="78" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#ffffff">⚠ KV Cache 全部碎裂重算!</text>
+    </g>
+
+    <!-- Naive Memory Bar Blocks -->
+    <rect x="38" y="106" width="145" height="66" rx="8" fill="#ffe4e8" stroke="#e11d48" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="110" y="134" text-anchor="middle" class="font" font-size="11.5" font-weight="800" fill="#be123c">新拼入 System</text>
+    <text x="110" y="153" text-anchor="middle" class="font" font-size="10.5" fill="#e11d48">前缀字节偏移!</text>
+
+    <g class="shatter-1">
+      <rect x="193" y="106" width="138" height="66" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="262" y="135" text-anchor="middle" class="font" font-size="11.5" font-weight="700" fill="#1e293b">角色与全局规则</text>
+      <text x="262" y="153" text-anchor="middle" class="mono" font-size="10" fill="#be123c">Cache Miss ✕</text>
+    </g>
+
+    <g class="shatter-2">
+      <rect x="341" y="106" width="185" height="66" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="433" y="135" text-anchor="middle" class="font" font-size="11.5" font-weight="700" fill="#1e293b">全量 16+ 工具 Schema</text>
+      <text x="433" y="153" text-anchor="middle" class="mono" font-size="10" fill="#be123c">注意力稀释 + 重算 ✕</text>
+    </g>
+
+    <g class="shatter-3">
+      <rect x="536" y="106" width="248" height="66" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="660" y="135" text-anchor="middle" class="font" font-size="11.5" font-weight="700" fill="#1e293b">32 行历史素材原始大 JSON 直塞</text>
+      <text x="660" y="153" text-anchor="middle" class="mono" font-size="10" fill="#be123c">两轮吃光上下文窗口 ✕</text>
+    </g>
+
+    <g class="shatter-4">
+      <rect x="794" y="106" width="146" height="66" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="867" y="135" text-anchor="middle" class="font" font-size="11.5" font-weight="700" fill="#1e293b">多轮历史对话</text>
+      <text x="867" y="153" text-anchor="middle" class="mono" font-size="10" fill="#be123c">早期红线被冲淡 ✕</text>
+    </g>
+  </g>
+
+  <circle r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="2.2s" repeatCount="indefinite">
+      <mpath href="#pathNaiveInsert"/>
+    </animateMotion>
+  </circle>
+
+  <!-- ================= LOWER TRACK: GUANHAI HARNESS ================= -->
+  <g filter="url(#sh2)">
+    <rect x="24" y="212" width="932" height="176" rx="14" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.8"/>
+    <rect x="38" y="224" width="256" height="22" rx="6" fill="#e6f9f0"/>
+    <text x="48" y="239" class="font" font-size="11.5" font-weight="800" fill="#0d8a56">✅ 观海 Harness：前缀铁锁 + 尾部追加 + 句柄化</text>
+
+    <!-- Incoming chips routed cleanly to Tail -->
+    <rect x="382" y="222" width="194" height="24" rx="12" fill="#165dff"/>
+    <text x="479" y="238" text-anchor="middle" class="font" font-size="10.5" font-weight="700" fill="#ffffff">💬 追问 → 直达尾部免压锚点</text>
+
+    <rect x="700" y="222" width="238" height="24" rx="12" fill="#0d8a56"/>
+    <text x="819" y="238" text-anchor="middle" class="font" font-size="10.5" font-weight="700" fill="#ffffff">📦 32行长返回 → 漏斗落盘转短句柄</text>
+
+    <!-- FROZEN PREFIX ZONE -->
+    <rect x="38" y="264" width="442" height="106" rx="11" fill="url(#iceGrad)" class="hit-glow"/>
+    <text x="52" y="284" class="font" font-size="11.5" font-weight="800" fill="#1e40af">🔒 前缀锁定区（子任务内字节序列 100% 不变）</text>
+    <rect x="348" y="269" width="122" height="20" rx="10" fill="#0d8a56"/>
+    <text x="409" y="283" text-anchor="middle" class="mono" font-size="10" font-weight="800" fill="#ffffff">Cache Hit · 0重建</text>
+
+    <rect x="52" y="296" width="124" height="60" rx="7" fill="#ffffff" stroke="#93c5fd"/>
+    <text x="114" y="322" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#0f1c2e">1. 全局红线</text>
+    <text x="114" y="341" text-anchor="middle" class="font" font-size="9.5" fill="#475569">企业公理不可覆盖</text>
+
+    <rect x="186" y="296" width="124" height="60" rx="7" fill="#ffffff" stroke="#93c5fd"/>
+    <text x="248" y="322" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#0f1c2e">2. 域主 Profile</text>
+    <text x="248" y="341" text-anchor="middle" class="font" font-size="9.5" fill="#475569">职责边界与契约</text>
+
+    <rect x="320" y="296" width="146" height="60" rx="7" fill="#e6f9f0" stroke="#34d399"/>
+    <text x="393" y="322" text-anchor="middle" class="font" font-size="11" font-weight="800" fill="#065f46">3. 仅挂 2~4 工具</text>
+    <text x="393" y="341" text-anchor="middle" class="font" font-size="9.5" fill="#047857">能力图谱精准筛出</text>
+
+    <!-- DYNAMIC TAIL ZONE -->
+    <rect x="494" y="264" width="446" height="106" rx="11" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <text x="508" y="284" class="font" font-size="11.5" font-weight="800" fill="#334155">⚡ 尾部按步追加区（所有变化后置，绝不惊动前缀）</text>
+
+    <rect x="508" y="296" width="146" height="60" rx="7" class="anchor-pop" stroke-width="1.8"/>
+    <text x="581" y="320" text-anchor="middle" class="font" font-size="11" font-weight="800" fill="#b45309">📌 免压锚点 (置顶)</text>
+    <text x="581" y="340" text-anchor="middle" class="font" font-size="10" font-weight="700" fill="#0f1c2e">+ 禁提：某竞品</text>
+
+    <rect x="664" y="296" width="124" height="60" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="726" y="320" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#0f1c2e">条目摘要 &amp; 笔记</text>
+    <text x="726" y="340" text-anchor="middle" class="font" font-size="9.5" fill="#64748b">L1/L2/L3 分级压缩</text>
+
+    <rect x="798" y="296" width="130" height="60" rx="7" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
+    <text x="863" y="320" text-anchor="middle" class="mono" font-size="10.5" font-weight="800" fill="#1d4ed8">hdl_mat_32</text>
+    <text x="863" y="340" text-anchor="middle" class="font" font-size="9.5" fill="#1e40af">摘要 + 2样本 + K轮</text>
+  </g>
+
+  <circle r="5.5" fill="#165dff" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="2.2s" repeatCount="indefinite">
+      <mpath href="#pathHarnessAnchor"/>
+    </animateMotion>
+  </circle>
+  <circle r="5.5" fill="#0d8a56" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="2.2s" begin="0.5s" repeatCount="indefinite">
+      <mpath href="#pathFunnel"/>
+    </animateMotion>
+  </circle>
+</svg>

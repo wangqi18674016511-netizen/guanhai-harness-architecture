@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="100%" height="auto" role="img" aria-label="四道治理硬闸门闯关轨道与 ⑥ 输出拦截规则引擎局部重做动画">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fbff"/>
+      <stop offset="100%" stop-color="#eef3fb"/>
+    </linearGradient>
+    <filter id="sh3" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#0f1c2e" flood-opacity="0.06"/>
+    </filter>
+
+    <!-- Left paths: early bounce at Gate 01 vs full pass through Gate 04 -->
+    <path id="pathEarlyBlock" d="M 48 156 L 136 156 C 148 156, 148 292, 185 292"/>
+    <path id="pathFullPass" d="M 48 196 L 444 196"/>
+    <!-- Right paths: card conveyor & single-item rework loop -->
+    <path id="pathPassCards" d="M 548 170 L 912 170"/>
+    <path id="pathReworkCard2" d="M 758 210 C 758 308, 590 308, 590 210"/>
+  </defs>
+
+  <style>
+    .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+    .track { fill: none; stroke: #cbd5e1; stroke-width: 2; stroke-dasharray: 5 4; }
+    .rework-arc { fill: none; stroke: #e11d48; stroke-width: 2.2; stroke-dasharray: 6 4; animation: flowArc 1s linear infinite; }
+    .laser { animation: laserPulse 1.8s ease-in-out infinite; }
+    @keyframes flowArc { to { stroke-dashoffset: -20; } }
+    @keyframes laserPulse {
+      0%, 100% { stroke-opacity: 0.35; stroke-width: 2; }
+      50% { stroke-opacity: 1; stroke-width: 4; }
+    }
+  </style>
+
+  <rect x="2" y="2" width="976" height="406" rx="18" fill="url(#bg3)" stroke="#d5e0ee" stroke-width="1.5"/>
+  <text x="28" y="34" class="font" font-size="15.5" font-weight="800" fill="#0f1c2e">左：执行治理四道硬闸门（能早拦绝不后拖） ｜ 右：⑥ 输出拦截引擎（仅局部重做违规单套）</text>
+
+  <!-- ================= LEFT HALF: 4 GOVERNANCE GATES ================= -->
+  <g filter="url(#sh3)">
+    <rect x="22" y="52" width="456" height="336" rx="14" fill="#ffffff" stroke="#d5e0ee" stroke-width="1.5"/>
+    <text x="38" y="78" class="font" font-size="13" font-weight="800" fill="#0f1c2e">1. 调工具前 → 外部写库：四道确定性闸门</text>
+
+    <use href="#pathEarlyBlock" stroke="#f43f5e" stroke-width="1.8" stroke-dasharray="4 4" fill="none"/>
+    <use href="#pathFullPass" class="track"/>
+
+    <!-- 4 Vertical Gate Pillars -->
+    <rect x="108" y="102" width="70" height="132" rx="9" fill="#fff1f2" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="143" y="122" text-anchor="middle" class="mono" font-size="10" font-weight="800" fill="#be123c">闸 01</text>
+    <text x="143" y="141" text-anchor="middle" class="font" font-size="11" font-weight="800" fill="#0f1c2e">Profile</text>
+    <text x="143" y="157" text-anchor="middle" class="font" font-size="10" fill="#475569">前置早拦</text>
+    <text x="143" y="216" text-anchor="middle" class="font" font-size="9.5" font-weight="700" fill="#be123c">无权当场拦</text>
+
+    <rect x="190" y="102" width="74" height="132" rx="9" fill="#fffbeb" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="227" y="122" text-anchor="middle" class="mono" font-size="10" font-weight="800" fill="#b45309">闸 02</text>
+    <text x="227" y="141" text-anchor="middle" class="font" font-size="11" font-weight="800" fill="#0f1c2e">Approval</text>
+    <text x="227" y="157" text-anchor="middle" class="font" font-size="10" fill="#475569">挂起禁自审</text>
+    <text x="227" y="216" text-anchor="middle" class="font" font-size="9.5" font-weight="700" fill="#b45309">0 垃圾审批</text>
+
+    <rect x="276" y="102" width="74" height="132" rx="9" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="313" y="122" text-anchor="middle" class="mono" font-size="10" font-weight="800" fill="#1d4ed8">闸 03</text>
+    <text x="313" y="141" text-anchor="middle" class="font" font-size="11" font-weight="800" fill="#0f1c2e">恢复强校</text>
+    <text x="313" y="157" text-anchor="middle" class="font" font-size="10" fill="#475569">重验批次态</text>
+    <text x="313" y="216" text-anchor="middle" class="font" font-size="9.5" font-weight="700" fill="#1d4ed8">过期即阻断</text>
+
+    <rect x="362" y="102" width="98" height="132" rx="9" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+    <text x="411" y="122" text-anchor="middle" class="mono" font-size="10" font-weight="800" fill="#0d8a56">闸 04 + 账本</text>
+    <text x="411" y="141" text-anchor="middle" class="font" font-size="11" font-weight="800" fill="#0f1c2e">权限网关</text>
+    <text x="411" y="157" text-anchor="middle" class="mono" font-size="9.5" fill="#047857">Agent ∩ OBO</text>
+    <text x="411" y="216" text-anchor="middle" class="font" font-size="9.5" font-weight="700" fill="#0d8a56">幂等写+回读</text>
+
+    <!-- Boundary Agent Cushion Box -->
+    <rect x="148" y="264" width="312" height="104" rx="11" fill="#fffaf0" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <text x="164" y="288" class="font" font-size="12" font-weight="800" fill="#b45309">🛟 边界 Agent 善后站（不做权限裁决，专管被拦后出路）</text>
+    <text x="164" y="311" class="font" font-size="10.5" fill="#334155">• 只读助理调预算 → 闸 01 早拦，直接降级《预算申请草稿》</text>
+    <text x="164" y="331" class="font" font-size="10.5" fill="#334155">• 内容岗提调预算 → 自动拆单转派投放增长域协同</text>
+    <text x="164" y="351" class="font" font-size="10.5" fill="#334155">• 读写全过闸 04 → 防低权限账号借高权限 Agent 套取密级库</text>
+  </g>
+
+  <!-- Animated Orbs on Left -->
+  <circle r="6" fill="#e11d48" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="3.2s" repeatCount="indefinite">
+      <mpath href="#pathEarlyBlock"/>
+    </animateMotion>
+  </circle>
+  <circle r="6" fill="#0d8a56" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="4.2s" repeatCount="indefinite">
+      <mpath href="#pathFullPass"/>
+    </animateMotion>
+  </circle>
+
+  <!-- ================= RIGHT HALF: ⑥ OUTPUT RULE ENGINE ================= -->
+  <g filter="url(#sh3)">
+    <rect x="498" y="52" width="460" height="336" rx="14" fill="#ffffff" stroke="#d5e0ee" stroke-width="1.5"/>
+    <text x="516" y="78" class="font" font-size="13" font-weight="800" fill="#0f1c2e">2. 输出前终检：⑥ 独立规则引擎（灰度评测规则演化）</text>
+
+    <use href="#pathPassCards" class="track"/>
+    <use href="#pathReworkCard2" class="rework-arc"/>
+
+    <!-- Agent Loop Generator Box -->
+    <rect x="518" y="118" width="128" height="102" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.6"/>
+    <text x="582" y="145" text-anchor="middle" class="font" font-size="12" font-weight="800" fill="#1e3a8a">域主生成初稿</text>
+    <text x="582" y="166" text-anchor="middle" class="font" font-size="10.5" fill="#334155">产出 #1 #2 #3</text>
+    <rect x="530" y="180" width="104" height="24" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="582" y="196" text-anchor="middle" class="font" font-size="10" font-weight="700" fill="#165dff">按违规索引重做</text>
+
+    <!-- ⑥ Scanner Gate -->
+    <rect x="706" y="106" width="104" height="126" rx="11" fill="#0f1c2e"/>
+    <text x="758" y="130" text-anchor="middle" class="font" font-size="11.5" font-weight="800" fill="#ffffff">🛡️ ⑥ 拦截引擎</text>
+    <text x="758" y="149" text-anchor="middle" class="font" font-size="9.5" fill="#94a3b8">Schema · 本体成分</text>
+    <text x="758" y="165" text-anchor="middle" class="font" font-size="9.5" fill="#94a3b8">必填标签 · 违禁词</text>
+    <line x1="716" y1="184" x2="800" y2="184" stroke="#38bdf8" class="laser"/>
+    <text x="758" y="212" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#fb7185">#2 缺标签打回!</text>
+
+    <!-- Final Approved Stack -->
+    <rect x="844" y="118" width="96" height="102" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6"/>
+    <text x="892" y="143" text-anchor="middle" class="font" font-size="11.5" font-weight="800" fill="#065f46">✅ 终检放行</text>
+    <text x="892" y="164" text-anchor="middle" class="mono" font-size="10.5" font-weight="800" fill="#0d8a56">#1: 1次锁定</text>
+    <text x="892" y="182" text-anchor="middle" class="mono" font-size="10.5" font-weight="800" fill="#165dff">#2: 2次补标</text>
+    <text x="892" y="200" text-anchor="middle" class="mono" font-size="10.5" font-weight="800" fill="#0d8a56">#3: 1次锁定</text>
+
+    <!-- Bottom explanation of Partial Regen + Hard Cap -->
+    <rect x="518" y="314" width="422" height="56" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="534" y="337" class="font" font-size="11" font-weight="700" fill="#0f1c2e">↺ 精准局部重生成：#1、#3 一次过检保留指纹，绝不陪跑重刷浪费算力</text>
+    <text x="534" y="356" class="font" font-size="10.5" fill="#64748b">⚠️ 硬上限熔断：连续重跑达上限仍违规，立即拦停写库并降级为带批注人工草稿</text>
+  </g>
+
+  <!-- Animated Cards/Orbs on Right -->
+  <circle r="6" fill="#0d8a56" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="3.4s" repeatCount="indefinite">
+      <mpath href="#pathPassCards"/>
+    </animateMotion>
+  </circle>
+  <circle r="6" fill="#e11d48" stroke="#ffffff" stroke-width="1.8">
+    <animateMotion dur="2.2s" repeatCount="indefinite">
+      <mpath href="#pathReworkCard2"/>
+    </animateMotion>
+  </circle>
+</svg>

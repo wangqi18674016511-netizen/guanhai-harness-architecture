@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 430" width="100%" height="auto" role="img" aria-label="一条 Prompt 走完观海 Harness 双轨流水线动态演示">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fbff"/>
+      <stop offset="100%" stop-color="#eef3fb"/>
+    </linearGradient>
+    <linearGradient id="harnessGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#103d99"/>
+      <stop offset="100%" stop-color="#165dff"/>
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f1c2e" flood-opacity="0.07"/>
+    </filter>
+    <filter id="glowDot" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Motion paths -->
+    <path id="pathEntry" d="M 135 202 L 295 202"/>
+    <path id="pathUpper" d="M 355 182 C 395 182, 395 118, 435 118 L 850 118"/>
+    <path id="pathRetryLoop" d="M 678 136 C 678 182, 548 182, 548 136"/>
+    <path id="pathLower" d="M 355 222 C 395 222, 395 282, 435 282 L 850 282"/>
+  </defs>
+
+  <style>
+    .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+    .wire { fill: none; stroke: #c5d4e8; stroke-width: 2.2; stroke-dasharray: 6 5; animation: dashMove 1.2s linear infinite; }
+    .wire-retry { fill: none; stroke: #e11d48; stroke-width: 2; stroke-dasharray: 5 4; animation: dashMove 0.9s linear infinite; }
+    .log-drop { fill: none; stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 3 5; animation: logFlow 1.4s linear infinite; }
+    .scan-beam { animation: scanSweep 2.4s ease-in-out infinite; transform-origin: 678px 118px; }
+    .card2-pulse { animation: card2Fix 4.8s ease-in-out infinite; }
+    .lock-pulse { animation: gateApprove 4.8s ease-in-out infinite; }
+    @keyframes dashMove { to { stroke-dashoffset: -22; } }
+    @keyframes logFlow { to { stroke-dashoffset: -16; } }
+    @keyframes scanSweep {
+      0%, 100% { opacity: 0.35; transform: translateY(-10px); }
+      50% { opacity: 1; transform: translateY(10px); }
+    }
+    @keyframes card2Fix {
+      0%, 35% { fill: #ffeef1; stroke: #e11d48; }
+      45%, 70% { fill: #eaf2ff; stroke: #165dff; }
+      78%, 100% { fill: #e6f9f0; stroke: #0d8a56; }
+    }
+    @keyframes gateApprove {
+      0%, 40% { fill: #fff6e5; stroke: #d97706; }
+      55%, 100% { fill: #e6f9f0; stroke: #0d8a56; }
+    }
+  </style>
+
+  <!-- Canvas background -->
+  <rect x="2" y="2" width="976" height="426" rx="18" fill="url(#bgGrad)" stroke="#d5e0ee" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="34" class="font" font-size="15.5" font-weight="800" fill="#0f1c2e">一条复合请求穿过观海 Harness：拆单、前缀锁缓存、⑥ 局部重做与高危审批回读</text>
+  <text x="952" y="34" text-anchor="end" class="font" font-size="11.5" fill="#64748b">自动循环矢量演示 · 预算与套数均为合成演示假设</text>
+
+  <!-- Passive & Active Wires -->
+  <use href="#pathEntry" class="wire"/>
+  <use href="#pathUpper" class="wire"/>
+  <use href="#pathLower" class="wire"/>
+  <use href="#pathRetryLoop" class="wire-retry"/>
+
+  <!-- One-way EventLog vertical drops -->
+  <line x1="310" y1="248" x2="310" y2="364" class="log-drop"/>
+  <line x1="548" y1="318" x2="548" y2="364" class="log-drop"/>
+  <line x1="678" y1="158" x2="678" y2="364" class="log-drop"/>
+  <line x1="885" y1="318" x2="885" y2="364" class="log-drop"/>
+
+  <!-- Step 0: Employee Prompt Input -->
+  <g filter="url(#softShadow)">
+    <rect x="24" y="156" width="142" height="92" rx="12" fill="#ffffff" stroke="#bfd3ee" stroke-width="1.6"/>
+    <rect x="34" y="166" width="76" height="19" rx="9.5" fill="#eaf2ff"/>
+    <text x="72" y="179" text-anchor="middle" class="font" font-size="10.5" font-weight="700" fill="#165dff">投放岗新会话</text>
+    <text x="34" y="202" class="font" font-size="11.5" font-weight="700" fill="#0f1c2e">“出 3 套大衣素材，</text>
+    <text x="34" y="219" class="font" font-size="11.5" font-weight="700" fill="#0f1c2e">日预算 500 调 1200”</text>
+    <text x="34" y="237" class="font" font-size="10" fill="#64748b">携带员工 OBO 令牌</text>
+  </g>
+
+  <!-- Step 1: Harness Entry + Flash Router + Master Split -->
+  <g filter="url(#softShadow)">
+    <rect x="206" y="144" width="166" height="116" rx="13" fill="url(#harnessGrad)"/>
+    <text x="289" y="168" text-anchor="middle" class="font" font-size="12.5" font-weight="800" fill="#ffffff">Harness 入口与路由</text>
+    <rect x="218" y="178" width="142" height="22" rx="6" fill="rgba(255,255,255,0.16)"/>
+    <text x="289" y="193" text-anchor="middle" class="font" font-size="10.5" font-weight="600" fill="#ffffff">① 固化四层配置快照</text>
+    <rect x="218" y="205" width="142" height="22" rx="6" fill="rgba(255,255,255,0.16)"/>
+    <text x="289" y="220" text-anchor="middle" class="font" font-size="10.5" font-weight="600" fill="#ffffff">② V4.1 Flash + 图谱筛工具</text>
+    <text x="289" y="247" text-anchor="middle" class="font" font-size="10.5" fill="#dbeafe">主控拆为 2 张独立子任务卡</text>
+  </g>
+
+  <!-- UPPER RAIL: Content Production Domain -->
+  <text x="415" y="68" class="font" font-size="11.5" font-weight="800" fill="#165dff">上轨 · 内容生产域主 Loop（前缀锁定 4 个工具 · 32行历史长返回转句柄）</text>
+
+  <!-- Content Loop Node -->
+  <g filter="url(#softShadow)">
+    <rect x="415" y="80" width="175" height="76" rx="11" fill="#ffffff" stroke="#9ec0ff" stroke-width="1.6"/>
+    <text x="427" y="101" class="font" font-size="12" font-weight="800" fill="#0f1c2e">🔒 内容域 Loop 推理</text>
+    <text x="427" y="119" class="font" font-size="10.5" fill="#334155">追问禁词只进尾部免压锚点</text>
+    <rect x="427" y="128" width="150" height="19" rx="5" fill="#e6f9f0"/>
+    <text x="502" y="141" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#0d8a56">KV 前缀重建: 0 次</text>
+  </g>
+
+  <!-- ⑥ Output Rule Engine Scanner -->
+  <g filter="url(#softShadow)">
+    <rect x="616" y="76" width="178" height="84" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6"/>
+    <text x="628" y="97" class="font" font-size="11.5" font-weight="800" fill="#0f1c2e">🛡️ ⑥ 输出拦截规则引擎</text>
+    <!-- 3 mini coat cards -->
+    <rect x="628" y="107" width="46" height="42" rx="6" fill="#e6f9f0" stroke="#0d8a56" stroke-width="1.3"/>
+    <text x="651" y="124" text-anchor="middle" class="font" font-size="10" font-weight="700" fill="#0d8a56">#1 合规</text>
+    <text x="651" y="140" text-anchor="middle" class="mono" font-size="9" fill="#0d8a56">1次过</text>
+
+    <rect x="682" y="107" width="48" height="42" rx="6" class="card2-pulse" stroke-width="1.5"/>
+    <text x="706" y="124" text-anchor="middle" class="font" font-size="10" font-weight="700" fill="#0f1c2e">#2 补标</text>
+    <text x="706" y="140" text-anchor="middle" class="mono" font-size="9" fill="#334155">局部2次</text>
+
+    <rect x="738" y="107" width="46" height="42" rx="6" fill="#e6f9f0" stroke="#0d8a56" stroke-width="1.3"/>
+    <text x="761" y="124" text-anchor="middle" class="font" font-size="10" font-weight="700" fill="#0d8a56">#3 合规</text>
+    <text x="761" y="140" text-anchor="middle" class="mono" font-size="9" fill="#0d8a56">1次过</text>
+
+    <!-- Laser scan line -->
+    <line x1="624" y1="128" x2="786" y2="128" stroke="#165dff" stroke-width="2" stroke-opacity="0.55" class="scan-beam"/>
+  </g>
+  <text x="613" y="191" text-anchor="middle" class="font" font-size="10" font-weight="700" fill="#e11d48">↺ 仅打回违规的 #2 重跑，保留 #1 #3 指纹</text>
+
+  <!-- Upper Delivery -->
+  <g filter="url(#softShadow)">
+    <rect x="820" y="80" width="136" height="76" rx="11" fill="#f2fcf7" stroke="#6ee7b7" stroke-width="1.6"/>
+    <text x="888" y="104" text-anchor="middle" class="font" font-size="12" font-weight="800" fill="#065f46">✅ 过网关写画布</text>
+    <text x="888" y="123" text-anchor="middle" class="font" font-size="10.5" fill="#047857">Agent ∩ OBO 放行</text>
+    <text x="888" y="141" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#0d8a56">回读 3 套一致 ✓</text>
+  </g>
+
+  <!-- LOWER RAIL: Advertising Growth Domain -->
+  <text x="415" y="232" class="font" font-size="11.5" font-weight="800" fill="#b45309">下轨 · 投放增长域主 Loop（高危写操作三级治理 + 强校 + 幂等回读）</text>
+
+  <!-- Gate 01 + Gate 02 Approval -->
+  <g filter="url(#softShadow)">
+    <rect x="415" y="244" width="175" height="76" rx="11" class="lock-pulse" stroke-width="1.6"/>
+    <text x="427" y="265" class="font" font-size="12" font-weight="800" fill="#0f1c2e">⏸ Approval Gate 挂起</text>
+    <text x="427" y="283" class="font" font-size="10.5" fill="#334155">Checkpointer 存现场 · 禁自审</text>
+    <text x="427" y="302" class="font" font-size="10.5" font-weight="700" fill="#0d8a56">✓ 独立主管批准唤醒</text>
+  </g>
+
+  <!-- Gate 03 Resume Precheck + Gate 04 Permission Gateway -->
+  <g filter="url(#softShadow)">
+    <rect x="616" y="244" width="178" height="76" rx="11" fill="#ffffff" stroke="#9ec0ff" stroke-width="1.6"/>
+    <text x="628" y="265" class="font" font-size="12" font-weight="800" fill="#0f1c2e">🔍 恢复强校 + 权限网关</text>
+    <text x="628" y="283" class="font" font-size="10.5" fill="#334155">重验批次版本仍在售未冻结</text>
+    <text x="628" y="302" class="mono" font-size="10" font-weight="700" fill="#165dff">scopedKey + Agent∩OBO</text>
+  </g>
+
+  <!-- Lower MCP Idempotent Write & Readback -->
+  <g filter="url(#softShadow)">
+    <rect x="820" y="244" width="136" height="76" rx="11" fill="#f2fcf7" stroke="#6ee7b7" stroke-width="1.6"/>
+    <text x="888" y="266" text-anchor="middle" class="font" font-size="12" font-weight="800" fill="#065f46">🗄️ 幂等写 + 回读</text>
+    <text x="888" y="285" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#0d8a56">预算 500 → 1200</text>
+    <text x="888" y="303" text-anchor="middle" class="font" font-size="10" fill="#047857">重试去重 · 仅写 1 次</text>
+  </g>
+
+  <!-- Bottom Append-Only EventLog Bar -->
+  <g>
+    <rect x="206" y="364" width="750" height="44" rx="10" fill="#0f1c2e"/>
+    <text x="226" y="391" class="font" font-size="12" font-weight="700" fill="#f8fafc">📜 只追加事件日志（EventLog）</text>
+    <text x="435" y="391" class="font" font-size="11" fill="#94a3b8">按 Trace ID 全链路单向落盘 → 仅用于审计回放与离线灰度自进化，绝不回灌进模型上下文</text>
+  </g>
+
+  <!-- Animated Traveling Packets (Pure SMIL, GitHub-compatible) -->
+  <circle r="6.5" fill="#165dff" stroke="#ffffff" stroke-width="2" filter="url(#glowDot)">
+    <animateMotion dur="3.6s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.4 0 0.2 1">
+      <mpath href="#pathEntry"/>
+    </animateMotion>
+  </circle>
+
+  <circle r="6" fill="#0d8a56" stroke="#ffffff" stroke-width="2" filter="url(#glowDot)">
+    <animateMotion dur="4.8s" repeatCount="indefinite">
+      <mpath href="#pathUpper"/>
+    </animateMotion>
+  </circle>
+
+  <circle r="5" fill="#e11d48" stroke="#ffffff" stroke-width="1.5">
+    <animateMotion dur="2.4s" repeatCount="indefinite">
+      <mpath href="#pathRetryLoop"/>
+    </animateMotion>
+  </circle>
+
+  <circle r="6" fill="#d97706" stroke="#ffffff" stroke-width="2" filter="url(#glowDot)">
+    <animateMotion dur="4.8s" begin="0.4s" repeatCount="indefinite">
+      <mpath href="#pathLower"/>
+    </animateMotion>
+  </circle>
+</svg>

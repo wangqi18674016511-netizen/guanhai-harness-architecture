@@ -14,7 +14,7 @@ make serve
 
 也可以直接运行 `python3 -m src.run_demo` 和 `python3 -m unittest discover -s tests -p "test_*.py" -v`。运行 Demo 会输出中文走读，并生成 [results/report.json](results/report.json)。
 
-启动 `make serve` 后，访问 [本地可交互架构运转演示动画](http://localhost:8765/web/)（含 4 套一键剧本、SVG 动态飞线与「试试改条件」即时分支切换、16 工具灯阵、前缀/尾部缓存堆栈、⑥ 局部重生成传送带，以及底部可展开的真实 Trace 单步对账抽屉）。也可以直接打开 [web/index.html](web/index.html) 观看内置演示动画，或手动选择本地 JSON 对账。
+启动 `make serve` 后，访问 [本地 5 幕聚焦交互动画实验室](http://localhost:8765/web/)（也可直接访问免安装的 [GitHub Pages 在线版本](https://wangqi18674016511-netizen.github.io/guanhai-harness-architecture/demos/01-harness-mini-pipeline/web/)，含全景双轨推镜头、前缀缓存正反内存条碰撞、能力图谱 16 节点沿边生长、四道治理闯关滑道、⑥ 激光扫描传送带，以及底部可展开的真实 Trace 单步对账抽屉）。也可以直接打开 [web/index.html](web/index.html) 离线观看内置交互动画。
 
 ## 场景
 

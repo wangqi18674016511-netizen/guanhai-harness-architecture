@@ -4,28 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>观海 Work · Harness 架构运转交互动画</title>
+  <title>观海 Work · Harness 架构 5 幕交互动画实验室</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
 
-  <!-- 紧凑顶栏：品牌 + 4 个一键剧本 + 数据状态 -->
+  <!-- 顶栏：品牌 + 5 幕镜头切换器 + 数据状态 -->
   <header class="topbar">
     <div class="shell topbar-inner">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <div class="brand-copy">
-          <strong>观海 Work · Harness 运转演示</strong>
-          <small>可交互架构动画 · 所有预算与套数均为合成演示假设</small>
+          <strong>观海 Work · Harness 动画实验室</strong>
+          <small>5 幕聚焦拆解 · 预算与套数均为合成演示假设</small>
         </div>
       </div>
 
-      <div id="playbook-tabs" class="playbook-tabs" role="tablist" aria-label="选择演示剧本"></div>
+      <nav id="act-tabs" class="act-tabs" role="tablist" aria-label="选择核心架构演示幕次"></nav>
 
       <div class="topbar-meta">
-        <span id="source-status" class="status-dot ok" role="status" title="本地合成报告已连接"><i></i>数据已就绪</span>
+        <span id="source-status" class="status-dot ok" role="status"><i></i>数据已同步</span>
         <button id="upload-report" class="btn-mini" type="button" title="手动加载本地 report.json">加载 JSON</button>
         <input id="report-file" type="file" accept=".json,application/json" hidden>
       </div>
@@ -38,305 +38,45 @@
     <input id="fixtures-file" type="file" accept=".json,application/json" hidden>
   </aside>
 
-  <main id="main" class="shell theater-wrap">
-    <!-- 舞台控制条：即时分支开关（亲手制造意外） + 播放器控制 -->
-    <section class="control-deck" aria-label="交互分支与播放控制">
-      <div class="whatif-bar">
-        <span class="deck-label">⚡ 试试改条件：</span>
-        <div id="whatif-controls" class="whatif-controls"></div>
+  <main id="main" class="shell lab-wrap">
+    <!-- 当前幕标题 + 亲手触发实验按钮栏 -->
+    <section class="act-deck" aria-label="当前幕核心命题与实验触发器">
+      <div class="act-heading">
+        <span id="act-kicker" class="act-kicker">ACT 01 / 05</span>
+        <h1 id="act-title">一条复合请求的全景双轨推镜头</h1>
+        <p id="act-subtitle">看一句“出 3 套大衣素材 + 日预算调到 1200”如何拆成双轨并行、各自锁缓存与过闸门。</p>
       </div>
-
-      <div class="player-bar">
-        <button id="btn-restart" class="ctrl-btn" type="button" title="从第 1 帧重播">⏮</button>
-        <button id="btn-prev" class="ctrl-btn" type="button" title="上一帧 (←)">◀</button>
-        <button id="btn-play" class="ctrl-btn ctrl-play" type="button" title="播放 / 暂停 (空格)">⏸ 暂停</button>
-        <button id="btn-next" class="ctrl-btn" type="button" title="下一帧 (→)">▶</button>
-        <button id="btn-speed" class="ctrl-btn ctrl-speed" type="button" title="切换动画倍速">1.0x</button>
-      </div>
+      <div id="act-triggers" class="act-triggers" role="group" aria-label="交互实验按钮"></div>
     </section>
 
-    <!-- 核心可视化动画舞台 -->
-    <section id="stage-canvas" class="stage-canvas" aria-label="Harness 架构动态流转舞台">
-      <!-- 动态 SVG 飞线与飞行数据包层（无外部 xmlns URL） -->
-      <svg id="beam-layer" class="beam-layer" aria-hidden="true">
-        <defs>
-          <filter id="glow-blue" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-        <g id="passive-wires"></g>
-        <path id="active-beam-bg" class="beam-bg" d="" />
-        <path id="active-beam" class="beam-active" d="" />
-        <circle id="packet-halo" class="packet-halo" r="13" cx="-50" cy="-50" />
-        <circle id="packet-dot" class="packet-dot" r="6" cx="-50" cy="-50" />
+    <!-- 聚焦大舞台（每次只放大呈现当前这一幕的核心动态装置） -->
+    <section id="act-stage" class="act-stage" aria-live="polite">
+      <!-- 供 JS 克隆纯正 SVG 元素的隐藏模板（无需写外部命名空间 URL） -->
+      <svg id="svg-proto" width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;opacity:0">
+        <g id="proto-g"></g>
+        <path id="proto-path" d=""></path>
+        <circle id="proto-circle" r="6" cx="0" cy="0"></circle>
+        <line id="proto-line" x1="0" y1="0" x2="0" y2="0"></line>
+        <rect id="proto-rect" x="0" y="0" width="10" height="10" rx="4"></rect>
+        <text id="proto-text" x="0" y="0"></text>
       </svg>
 
-      <!-- 跟随粒子移动的浮动标签 -->
-      <div id="packet-tag" class="packet-tag" hidden></div>
-
-      <!-- 三列空间架构拓扑 -->
-      <div class="stage-grid">
-        <!-- 左区：入口路由、能力图谱 16 灯阵 & 上下文前缀/尾部堆栈 -->
-        <div class="zone zone-left">
-          <div class="zone-header">
-            <span class="zone-tag">ZONE 1 · 进模型前</span>
-            <strong>意图路由 &amp; 上下文缓存装配</strong>
-          </div>
-
-          <!-- 节点：员工输入 -->
-          <div id="node-prompt" data-node="prompt" class="arch-node node-prompt">
-            <div class="node-head">
-              <span class="node-icon">💬</span>
-              <span class="node-title">员工请求入口</span>
-              <span id="actor-badge" class="mini-pill">投放员工</span>
-            </div>
-            <div id="prompt-text" class="prompt-live">“出 3 套秋冬大衣素材，日预算 500 调到 1200”</div>
-          </div>
-
-          <!-- 双拼节点：Flash 路由 + Neo4j 16 原子工具灯阵 -->
-          <div class="split-row">
-            <div id="node-router" data-node="router" class="arch-node node-compact">
-              <div class="node-head">
-                <span class="node-icon">🧭</span>
-                <span class="node-title">意图分流</span>
-              </div>
-              <div id="router-status" class="node-sub">DeepSeek V4.1 Flash<span class="sub-line">实体链接锁定唯一 SKU</span></div>
-            </div>
-
-            <div id="node-neo4j" data-node="neo4j" class="arch-node node-compact">
-              <div class="node-head">
-                <span class="node-icon">🕸️</span>
-                <span class="node-title">能力图谱 (16)</span>
-                <span id="routed-count-pill" class="mini-pill tone-green">筛出 4</span>
-              </div>
-              <div id="tool-matrix" class="tool-matrix" aria-label="4个MCP Server共16个原子工具状态灯阵"></div>
-              <div class="matrix-legend">
-                <span><i class="dot-g"></i>锁前缀</span>
-                <span><i class="dot-b"></i>补挂</span>
-                <span><i class="dot-o"></i>转派</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 节点：可视化上下文窗口堆栈（前缀铁锁 + 尾部动态滑入） -->
-          <div class="context-stack-box">
-            <div id="node-prefix" data-node="prefix" class="arch-node ctx-prefix">
-              <div class="node-head">
-                <span class="lock-icon" id="prefix-lock-icon">🔒</span>
-                <span class="node-title">前缀锁定区（保 KV 缓存）</span>
-                <span id="cache-badge" class="mini-pill tone-green">重建 0 次</span>
-              </div>
-              <div class="ctx-chips" id="prefix-chips">
-                <span class="ctx-chip locked">全局红线不可覆盖</span>
-                <span class="ctx-chip locked" id="prefix-profile-chip">内容域 Profile</span>
-                <span class="ctx-chip tools" id="prefix-tools-chip">4 个原子工具 Schema</span>
-              </div>
-              <div class="hash-bar">
-                <span>Hash</span>
-                <code id="live-prefix-hash">61e037f0…a200</code>
-                <span id="hash-state-tag" class="hash-same">● 字节未变</span>
-              </div>
-            </div>
-
-            <div id="node-tail" data-node="tail" class="arch-node ctx-tail">
-              <div class="node-head">
-                <span class="node-icon">⚡</span>
-                <span class="node-title">尾部动态追加区（共 8 槽）</span>
-                <span class="mini-pill">不破前缀</span>
-              </div>
-              <div id="tail-live-slots" class="tail-slots"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 中区：Harness 治理闸门轨道 & 常驻域主 Loop -->
-        <div class="zone zone-center">
-          <div class="zone-header">
-            <span class="zone-tag">ZONE 2 · 运行时护栏</span>
-            <strong>LangGraph 域主循环 &amp; 四道治理闸门</strong>
-          </div>
-
-          <!-- 闸门 1：Profile 前置权限检查 -->
-          <div id="node-gate-profile" data-node="gate-profile" class="arch-node gate-node">
-            <div class="gate-bar"></div>
-            <div class="node-head">
-              <span class="gate-num">闸 01</span>
-              <span class="node-title">Profile 前置权限早拦</span>
-              <span id="state-gate-profile" class="gate-pill">待命</span>
-            </div>
-            <div id="desc-gate-profile" class="node-sub">调工具前先验写权限，无权限当场拦停不打扰主管</div>
-          </div>
-
-          <!-- 常驻域主 Agent Loop 舱 -->
-          <div id="node-loop" data-node="loop" class="arch-node loop-chamber">
-            <div class="node-head">
-              <span class="loop-spinner" id="loop-spinner">↻</span>
-              <span class="node-title" id="loop-title">常驻域主 Agent Loop</span>
-              <span id="loop-domain-pill" class="mini-pill tone-blue">内容域</span>
-            </div>
-            <div class="domain-pills" id="domain-roster">
-              <span data-domain="content" class="dom-tag active">内容生产域</span>
-              <span data-domain="advertising" class="dom-tag">投放增长域</span>
-              <span data-domain="supply_chain" class="dom-tag">供应链库存域</span>
-            </div>
-            <div id="loop-activity" class="loop-activity">在独立 Session 内推理，子 Agent 跑完即毁只返 JSON</div>
-          </div>
-
-          <!-- 双闸并排：Approval Gate 审批舱 + 恢复前强校器 -->
-          <div class="split-row">
-            <div id="node-gate-approval" data-node="gate-approval" class="arch-node gate-node node-compact">
-              <div class="gate-bar"></div>
-              <div class="node-head">
-                <span class="gate-num">闸 02</span>
-                <span class="node-title">Approval Gate</span>
-                <span id="state-gate-approval" class="gate-pill">待命</span>
-              </div>
-              <div id="desc-gate-approval" class="node-sub">高危 interrupt 挂起，严禁发起人自审</div>
-            </div>
-
-            <div id="node-gate-precheck" data-node="gate-precheck" class="arch-node gate-node node-compact">
-              <div class="gate-bar"></div>
-              <div class="node-head">
-                <span class="gate-num">闸 03</span>
-                <span class="node-title">恢复前强校</span>
-                <span id="state-gate-precheck" class="gate-pill">待命</span>
-              </div>
-              <div id="desc-gate-precheck" class="node-sub">唤醒前重验批次版本与在售状态</div>
-            </div>
-          </div>
-
-          <!-- 闸门 4：权限网关交集硬校验 -->
-          <div id="node-gate-gateway" data-node="gate-gateway" class="arch-node gate-node">
-            <div class="gate-bar"></div>
-            <div class="node-head">
-              <span class="gate-num">闸 04</span>
-              <span class="node-title">权限网关硬校验（读写必过）</span>
-              <span id="state-gate-gateway" class="gate-pill">待命</span>
-            </div>
-            <div id="desc-gate-gateway" class="node-sub"><code>scoped Key</code> + 白名单 + <code>Agent 作用域 ∩ 员工 OBO</code></div>
-          </div>
-
-          <!-- 边界 Agent 柔性兜底站 -->
-          <div id="node-boundary" data-node="boundary" class="arch-node boundary-box">
-            <div class="node-head">
-              <span class="node-icon">🛟</span>
-              <span class="node-title">边界 Agent 善后处置站</span>
-              <span id="boundary-pill" class="mini-pill">未触发</span>
-            </div>
-            <div id="boundary-desc" class="node-sub">不做权限判决，专管被拦后的转派 / 降级草稿 / 澄清 / 终止</div>
-          </div>
-        </div>
-
-        <!-- 右区：外部 MCP 执行账本、大返回漏斗 & ⑥ 输出拦截质检台 -->
-        <div class="zone zone-right">
-          <div class="zone-header">
-            <span class="zone-tag">ZONE 3 · 外部执行与终检交付</span>
-            <strong>共享 MCP 账本 &amp; ⑥ 输出拦截引擎</strong>
-          </div>
-
-          <!-- 外部 4 MCP Server + 幂等账本与预算仪表盘 -->
-          <div id="node-mcp" data-node="mcp" class="arch-node mcp-cabinet">
-            <div class="node-head">
-              <span class="node-icon">🗄️</span>
-              <span class="node-title">4 个共享 MCP Server &amp; 幂等账本</span>
-              <span id="mcp-status-pill" class="mini-pill">待调用</span>
-            </div>
-            <div class="ledger-strip">
-              <div class="gauge-box">
-                <span>平台日预算（演示假设）</span>
-                <strong id="live-budget-num">500</strong>
-              </div>
-              <div class="gauge-box">
-                <span>外部真实写库</span>
-                <strong id="live-write-count">0 次</strong>
-              </div>
-              <div class="gauge-box">
-                <span>回读核对</span>
-                <strong id="live-readback-state">—</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- 大返回临时存储句柄漏斗 -->
-          <div id="node-handle" data-node="handle" class="arch-node handle-funnel">
-            <div class="node-head">
-              <span class="node-icon">📦</span>
-              <span class="node-title">超长返回卸载仓（防撑爆窗口）</span>
-              <span id="handle-pill" class="mini-pill">空闲</span>
-            </div>
-            <div id="handle-desc" class="node-sub">长明细落盘生成句柄，仅把摘要 + Schema + 2 条样本送进尾部</div>
-          </div>
-
-          <!-- ⑥ 输出拦截规则引擎传送带（3 套大衣素材卡片实时翻转） -->
-          <div id="node-rule-engine" data-node="rule-engine" class="arch-node rule-conveyor">
-            <div class="node-head">
-              <span class="node-icon">🛡️</span>
-              <span class="node-title">⑥ 输出拦截规则引擎（独立于 Agent）</span>
-              <span id="rule-engine-pill" class="mini-pill">待送检</span>
-            </div>
-            <div id="conveyor-cards" class="conveyor-cards">
-              <div class="mat-mini" id="mat-card-1">
-                <span class="mat-idx">素材 #1</span>
-                <strong class="mat-st">待生成</strong>
-                <small>秋冬大衣主图</small>
-              </div>
-              <div class="mat-mini" id="mat-card-2">
-                <span class="mat-idx">素材 #2</span>
-                <strong class="mat-st">待生成</strong>
-                <small>面料卖点卡</small>
-              </div>
-              <div class="mat-mini" id="mat-card-3">
-                <span class="mat-idx">素材 #3</span>
-                <strong class="mat-st">待生成</strong>
-                <small>穿搭场景卡</small>
-              </div>
-            </div>
-          </div>
-
-          <!-- 最终交付出口 + 只追加事件日志 -->
-          <div class="split-row">
-            <div id="node-output" data-node="output" class="arch-node output-box node-compact">
-              <div class="node-head">
-                <span class="node-icon">🎯</span>
-                <span class="node-title">最终交付出口</span>
-              </div>
-              <div id="output-final-text" class="node-sub">等待流程推进…</div>
-            </div>
-
-            <div id="node-eventlog" data-node="eventlog" class="arch-node log-box node-compact">
-              <div class="node-head">
-                <span class="node-icon">📜</span>
-                <span class="node-title">只追加事件日志</span>
-                <span id="log-count-pill" class="mini-pill">0 条</span>
-              </div>
-              <div id="log-latest-text" class="node-sub">仅回放与离线进化，绝不回灌上下文</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div id="stage-mount" class="stage-mount"></div>
     </section>
 
-    <!-- 电影字幕式分步进度轴 + 人话解说栏 -->
-    <section class="director-bar" aria-live="polite">
-      <div id="step-timeline" class="step-timeline" role="tablist" aria-label="动画分步进度点"></div>
-      <div class="caption-row">
-        <div class="caption-badge-col">
-          <span id="frame-counter" class="frame-counter">STEP 1 / 7</span>
-          <span id="frame-stage-badge" class="badge info"><i></i>进入阶段</span>
-        </div>
-        <div class="caption-main">
-          <h2 id="frame-headline">点击播放或点选上方进度节点，观看请求在 Harness 中的完整流转</h2>
-          <p id="frame-explain">每一帧均对应后端 Python 引擎的真实确定性规则与事件记录。</p>
-        </div>
-        <div id="frame-takeaway" class="caption-takeaway"></div>
+    <!-- 底部一句话核心结论条（简短有力，不堆长文） -->
+    <section class="insight-strip" aria-label="本幕核心设计结论">
+      <div class="insight-left">
+        <span id="insight-badge" class="badge info"><i></i>当前动作</span>
+        <strong id="insight-headline">点击上方实验按钮，亲手观察传统裸 Agent 与观海 Harness 的行为差异</strong>
       </div>
+      <div id="insight-pills" class="insight-pills"></div>
     </section>
 
-    <!-- 底部默认收起的底层工程对账抽屉（不占首屏，保留完整 Trace 回放与 12 项单测指标对账） -->
+    <!-- 底部默认收起的 Python 真实运行 Trace 与 28 项单测对账抽屉 -->
     <details id="engineering-drawer" class="eng-drawer">
       <summary class="eng-summary">
-        <span>🔍 展开底层工程对账数据（5 条真实 Python 运行 Trace 原始事件回放 &amp; 16 个原子工具表 &amp; 12 项单测指标）</span>
+        <span>🔍 展开底层 Python 引擎对账数据（5 条真实 Trace 单步日志 · 4 Server / 16 原子工具表 · 12 项单测硬指标）</span>
         <span class="eng-hint">点击展开 / 收起</span>
       </summary>
 
@@ -346,7 +86,7 @@
             <h3 id="replay-title">真实 Trace 单步日志（来自 <code>results/report.json</code>）</h3>
             <div id="trace-tabs" class="chips" role="tablist" aria-label="选择 Trace"></div>
           </div>
-          <div id="trace-milestones" class="milestone-bar" aria-label="关键看点快捷跳转"></div>
+          <div id="trace-milestones" class="milestone-bar" aria-label="关键事件直达"></div>
           <div class="replay-toolbar">
             <label for="phase" class="field-label">按阶段过滤</label>
             <select id="phase" disabled>
@@ -358,7 +98,6 @@
               <option value="输出前">输出前</option>
               <option value="提交">提交</option>
             </select>
-            <span id="phase-hint" class="phase-hint" hidden role="status"></span>
             <div class="step-controls">
               <span id="step-count" class="mono"></span>
               <button id="prev" class="btn-mini" type="button" disabled>← 上一步</button>

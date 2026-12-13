@@ -6,6 +6,8 @@
 
 观海 Work 的多 Agent 工作台用一套共享 **Harness Runtime** 来管住这些问题。
 
+![一条复合请求穿过观海 Harness 双轨流水线动态演示](../assets/animations/01-pipeline-panorama.svg)
+
 ## 1. 整体架构
 
 系统分为软件三层与知识执行底座：

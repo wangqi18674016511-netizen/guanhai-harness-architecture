@@ -4,6 +4,14 @@
 
 > 说明：仓库内容已作脱敏处理，不含任何真实公司名、业务效果指标、人数或资产绝对数量；文中的走读预算与素材数量均为演示假设。
 
+<p>
+  <a href="https://wangqi18674016511-netizen.github.io/guanhai-harness-architecture/demos/01-harness-mini-pipeline/web/"><strong>▶ 打开在线交互动画实验室（5 幕聚焦拆解 · 免安装直接体验）</strong></a>
+  &nbsp;·&nbsp;
+  <a href="demos/01-harness-mini-pipeline/">查看 Python 标准库可运行源码与 28 项单测</a>
+</p>
+
+![一条复合请求穿过观海 Harness 双轨流水线动态演示](assets/animations/01-pipeline-panorama.svg)
+
 ## 这个仓库讲什么
 
 这个仓库是对一套企业级多 Agent 工作台**当前架构**的完整拆解。
@@ -110,6 +118,8 @@ flowchart TB
 guanhai-harness-architecture/
 ├── README.md
 ├── LICENSE
+├── assets/
+│   └── animations/                # GitHub 原生自动播放矢量架构动图（4 张）
 ├── docs/
 │   ├── 01-harness-overview.md
 │   ├── 02-context-and-routing.md
@@ -117,14 +127,15 @@ guanhai-harness-architecture/
 │   └── 04-memory-and-knowledge.md
 └── demos/
     ├── README.md
-    └── 01-harness-mini-pipeline/  # 最小 Harness 端到端闭环 Demo
+    └── 01-harness-mini-pipeline/  # 最小 Harness 端到端闭环 Demo + 5 幕交互动画实验室
 ```
 
 可运行示例的入口和命令见 [最小 Harness 端到端闭环](demos/01-harness-mini-pipeline/)。
 
 ## Demos
 
-首个可运行 Demo 使用 Python 标准库离线演示图谱路由、前缀锁定、审批与网关交集，以及 ⑥ 输出拦截规则引擎的局部重生成，并内置零外部依赖的本地交互看板（`make serve`）：[demos/01-harness-mini-pipeline/](demos/01-harness-mini-pipeline/)
+- **在线交互动画实验室（无需安装）**：[点击直接进入 5 幕聚焦式交互演示](https://wangqi18674016511-netizen.github.io/guanhai-harness-architecture/demos/01-harness-mini-pipeline/web/)（含全景双轨推镜头、前缀缓存正反内存条碰撞、能力图谱节点沿边生长、四道治理闯关轨道、⑥ 输出拦截传送带，以及底层真实 Trace 对账）。
+- **离线可运行源码与单测**：使用 Python 标准库离线验证图谱路由、前缀锁定、审批与网关交集，以及 ⑥ 输出拦截规则引擎的局部重生成（`make demo` / `make test` / `make serve`）：[demos/01-harness-mini-pipeline/](demos/01-harness-mini-pipeline/)
 
 专项验证规划见 [demos/README.md](demos/README.md)。
 
