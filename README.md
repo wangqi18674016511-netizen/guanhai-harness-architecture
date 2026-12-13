@@ -116,12 +116,17 @@ guanhai-harness-architecture/
 │   ├── 03-governance-and-evolution.md
 │   └── 04-memory-and-knowledge.md
 └── demos/
-    └── README.md
+    ├── README.md
+    └── 01-harness-mini-pipeline/  # 最小 Harness 端到端闭环 Demo
 ```
+
+可运行示例的入口和命令见 [最小 Harness 端到端闭环](demos/01-harness-mini-pipeline/)。
 
 ## Demos
 
-最小机制验证脚本的规划清单见 [demos/README.md](demos/README.md)。
+首个可运行 Demo 使用 Python 标准库离线演示图谱路由、前缀锁定、审批与网关交集，以及 ⑥ 输出拦截规则引擎的局部重生成。[demos/01-harness-mini-pipeline/](demos/01-harness-mini-pipeline/)
+
+专项验证规划见 [demos/README.md](demos/README.md)。
 
 ## 说明与免责
 

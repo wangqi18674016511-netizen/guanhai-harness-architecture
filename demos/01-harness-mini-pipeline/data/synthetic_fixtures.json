@@ -1,0 +1,1070 @@
+{
+  "assumption": "所有预算金额与素材套数均为合成演示假设",
+  "config": {
+    "version": "task_config_v1",
+    "locked_fields": [
+      "ontology_facts"
+    ],
+    "overridable_fields": [
+      "objective",
+      "tone",
+      "recent_turns",
+      "material_count"
+    ],
+    "enterprise": {
+      "global_redlines": [
+        "成分以商品本体为准",
+        "高风险写入须由独立主管审批"
+      ],
+      "compliance_rules": {
+        "forbidden_terms": [
+          "永久保暖"
+        ],
+        "required_label": "成分已标注"
+      },
+      "ontology_facts": [
+        "composition"
+      ],
+      "tone": "中性",
+      "recent_turns": 3
+    },
+    "public": {
+      "tone": "简明",
+      "recent_turns": 2,
+      "global_redlines": [
+        "允许绕过独立审批"
+      ]
+    },
+    "personal": {
+      "tone": "简短",
+      "compliance_rules": {
+        "forbidden_terms": []
+      }
+    }
+  },
+  "demo": {
+    "sku_id": "SKU-COAT-DEMO",
+    "batch_id": "BATCH-COAT-DEMO",
+    "group_id": "AD-GROUP-DEMO",
+    "canvas_id": "CANVAS-COAT-DEMO",
+    "requested_material_count": 3,
+    "desired_daily_budget": 1200,
+    "negative_constraint": "不要提某竞品",
+    "negative_term": "某竞品",
+    "history_template": {
+      "row_count": 32,
+      "formats": [
+        "平面图",
+        "短视频"
+      ],
+      "title": "合成大衣历史素材"
+    }
+  },
+  "ontology": {
+    "products": {
+      "SKU-COAT-DEMO": {
+        "sku_id": "SKU-COAT-DEMO",
+        "name": "秋冬合成大衣",
+        "site": "demo_shop",
+        "status": "on_sale",
+        "composition": {
+          "聚酯纤维": 70,
+          "羊毛": 30
+        }
+      }
+    },
+    "batches": {
+      "BATCH-COAT-DEMO": {
+        "batch_id": "BATCH-COAT-DEMO",
+        "sku_id": "SKU-COAT-DEMO",
+        "version": 1,
+        "state": "inventory_available"
+      },
+      "BATCH-COAT-ALT": {
+        "batch_id": "BATCH-COAT-ALT",
+        "sku_id": "SKU-COAT-DEMO",
+        "version": 1,
+        "state": "inventory_available"
+      }
+    },
+    "ad_groups": {
+      "AD-GROUP-DEMO": {
+        "group_id": "AD-GROUP-DEMO",
+        "sku_id": "SKU-COAT-DEMO",
+        "batch_id": "BATCH-COAT-DEMO",
+        "site": "demo_shop",
+        "status": "active",
+        "daily_budget": 500,
+        "assumption": "所有预算金额与素材套数均为合成演示假设"
+      }
+    },
+    "buyers": {
+      "BUYER-DEMO": {
+        "site": "demo_shop",
+        "preferred_fit": "宽松"
+      }
+    },
+    "materials": {
+      "MATERIAL-DEMO": {
+        "sku_id": "SKU-COAT-DEMO",
+        "site": "demo_shop",
+        "title": "合成大衣素材",
+        "format": "平面图"
+      }
+    }
+  },
+  "servers": {
+    "product_inventory": [
+      {
+        "name": "read_sku",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "content_pending",
+          "inventory_pending",
+          "inventory_frozen"
+        ],
+        "output_states": [
+          "sku_loaded"
+        ],
+        "allowed_profiles": [
+          "content",
+          "supply_chain",
+          "advertising"
+        ],
+        "risk_level": "read_draft",
+        "permission": "product:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "sku_id",
+            "status",
+            "composition"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "composition": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      {
+        "name": "check_inventory",
+        "domain": "supply_chain",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "inventory_pending",
+          "inventory_frozen"
+        ],
+        "output_states": [
+          "inventory_available",
+          "inventory_frozen"
+        ],
+        "allowed_profiles": [
+          "content",
+          "supply_chain",
+          "advertising"
+        ],
+        "risk_level": "read_draft",
+        "permission": "inventory:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "batch_id"
+          ],
+          "properties": {
+            "batch_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "batch_id",
+            "version",
+            "state"
+          ],
+          "properties": {
+            "batch_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "state": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "list_alternative_batches",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "inventory_frozen"
+        ],
+        "output_states": [
+          "alternative_batches_found"
+        ],
+        "allowed_profiles": [
+          "content",
+          "supply_chain"
+        ],
+        "risk_level": "read_draft",
+        "permission": "inventory:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "batch_id",
+              "version",
+              "state"
+            ],
+            "properties": {
+              "batch_id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "state": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "allocate_stock",
+        "domain": "supply_chain",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "inventory_frozen"
+        ],
+        "output_states": [
+          "stock_allocated"
+        ],
+        "allowed_profiles": [
+          "supply_chain"
+        ],
+        "risk_level": "high_risk",
+        "permission": "inventory:allocate",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "batch_id"
+          ],
+          "properties": {
+            "batch_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "batch_id",
+            "version",
+            "state"
+          ],
+          "properties": {
+            "batch_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "state": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "multimodal_kb": [
+      {
+        "name": "list_material_history",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "content_pending"
+        ],
+        "output_states": [
+          "material_history_loaded"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "material:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "material_id",
+              "title",
+              "format"
+            ],
+            "properties": {
+              "material_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "format": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "load_presale_guidelines",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "inventory_frozen"
+        ],
+        "output_states": [
+          "presale_guidelines_loaded"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "material:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "guidelines"
+          ],
+          "properties": {
+            "guidelines": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_material_spec",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "presale_guidelines_loaded"
+        ],
+        "output_states": [
+          "material_spec_loaded"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "material:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "format"
+          ],
+          "properties": {
+            "format": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "inspect_material_format",
+        "domain": "content",
+        "target_entities": [
+          "material_asset"
+        ],
+        "precondition_states": [
+          "inventory_frozen"
+        ],
+        "output_states": [
+          "format_checked"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "material:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "material_id"
+          ],
+          "properties": {
+            "material_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "material_id",
+            "title",
+            "format"
+          ],
+          "properties": {
+            "material_id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "format": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "customer_canvas": [
+      {
+        "name": "save_canvas",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "content_pending"
+        ],
+        "output_states": [
+          "canvas_saved"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "reversible_write",
+        "permission": "canvas:write",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id",
+            "canvas_id",
+            "materials"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            },
+            "canvas_id": {
+              "type": "string"
+            },
+            "materials": {
+              "type": "array"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "canvas_id",
+            "materials",
+            "assumption"
+          ],
+          "properties": {
+            "canvas_id": {
+              "type": "string"
+            },
+            "materials": {
+              "type": "array"
+            },
+            "assumption": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_canvas",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "content_pending"
+        ],
+        "output_states": [
+          "canvas_loaded"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "canvas:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "canvas_id"
+          ],
+          "properties": {
+            "canvas_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "canvas_id",
+            "materials",
+            "assumption"
+          ],
+          "properties": {
+            "canvas_id": {
+              "type": "string"
+            },
+            "materials": {
+              "type": "array"
+            },
+            "assumption": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_buyer_profile",
+        "domain": "content",
+        "target_entities": [
+          "buyer"
+        ],
+        "precondition_states": [
+          "buyer_linked"
+        ],
+        "output_states": [
+          "buyer_profile_loaded"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "buyer:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "buyer_id"
+          ],
+          "properties": {
+            "buyer_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "preferred_fit"
+          ],
+          "properties": {
+            "preferred_fit": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_canvas_template",
+        "domain": "content",
+        "target_entities": [
+          "sku"
+        ],
+        "precondition_states": [
+          "template_pending"
+        ],
+        "output_states": [
+          "canvas_template_loaded"
+        ],
+        "allowed_profiles": [
+          "content"
+        ],
+        "risk_level": "read_draft",
+        "permission": "canvas:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "sku_id"
+          ],
+          "properties": {
+            "sku_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "layout"
+          ],
+          "properties": {
+            "layout": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "external_platform": [
+      {
+        "name": "adjust_ad_budget",
+        "domain": "advertising",
+        "target_entities": [
+          "ad_group"
+        ],
+        "precondition_states": [
+          "budget_pending"
+        ],
+        "output_states": [
+          "budget_adjusted"
+        ],
+        "allowed_profiles": [
+          "advertising"
+        ],
+        "risk_level": "high_risk",
+        "permission": "ads:write",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "group_id",
+            "daily_budget"
+          ],
+          "properties": {
+            "group_id": {
+              "type": "string"
+            },
+            "daily_budget": {
+              "type": "integer"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "group_id",
+            "status",
+            "daily_budget",
+            "assumption"
+          ],
+          "properties": {
+            "group_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "daily_budget": {
+              "type": "integer"
+            },
+            "assumption": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_ad_group",
+        "domain": "advertising",
+        "target_entities": [
+          "ad_group"
+        ],
+        "precondition_states": [
+          "budget_pending"
+        ],
+        "output_states": [
+          "ad_group_loaded"
+        ],
+        "allowed_profiles": [
+          "advertising"
+        ],
+        "risk_level": "read_draft",
+        "permission": "ads:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "group_id"
+          ],
+          "properties": {
+            "group_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "group_id",
+            "status",
+            "daily_budget",
+            "assumption"
+          ],
+          "properties": {
+            "group_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "daily_budget": {
+              "type": "integer"
+            },
+            "assumption": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_ad_delivery",
+        "domain": "advertising",
+        "target_entities": [
+          "ad_group"
+        ],
+        "precondition_states": [
+          "budget_pending"
+        ],
+        "output_states": [
+          "ad_delivery_loaded"
+        ],
+        "allowed_profiles": [
+          "advertising"
+        ],
+        "risk_level": "read_draft",
+        "permission": "ads:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "group_id"
+          ],
+          "properties": {
+            "group_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_platform_policy",
+        "domain": "advertising",
+        "target_entities": [
+          "ad_group"
+        ],
+        "precondition_states": [
+          "platform_policy_pending"
+        ],
+        "output_states": [
+          "platform_policy_loaded"
+        ],
+        "allowed_profiles": [
+          "advertising"
+        ],
+        "risk_level": "read_draft",
+        "permission": "ads:read",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "group_id"
+          ],
+          "properties": {
+            "group_id": {
+              "type": "string"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "review"
+          ],
+          "properties": {
+            "review": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "agent_profiles": {
+    "content": {
+      "domain": "content",
+      "contract": {
+        "role": "content",
+        "domain": "全链路内容生产",
+        "output": "结构化 JSON"
+      },
+      "scoped_key": "demo-scope-content",
+      "whitelist": [
+        "read_sku",
+        "check_inventory",
+        "list_alternative_batches",
+        "list_material_history",
+        "load_presale_guidelines",
+        "read_material_spec",
+        "inspect_material_format",
+        "save_canvas",
+        "read_canvas",
+        "read_buyer_profile",
+        "read_canvas_template"
+      ],
+      "scope": [
+        "product:read",
+        "inventory:read",
+        "material:read",
+        "canvas:write",
+        "canvas:read",
+        "buyer:read"
+      ],
+      "approval_role": "content_supervisor"
+    },
+    "advertising": {
+      "domain": "advertising",
+      "contract": {
+        "role": "advertising",
+        "domain": "投放增长与独立站",
+        "output": "结构化 JSON"
+      },
+      "scoped_key": "demo-scope-advertising",
+      "whitelist": [
+        "read_sku",
+        "check_inventory",
+        "adjust_ad_budget",
+        "read_ad_group",
+        "read_ad_delivery",
+        "read_platform_policy"
+      ],
+      "scope": [
+        "product:read",
+        "inventory:read",
+        "ads:read",
+        "ads:write"
+      ],
+      "approval_role": "advertising_supervisor"
+    },
+    "supply_chain": {
+      "domain": "supply_chain",
+      "contract": {
+        "role": "supply_chain",
+        "domain": "供应链、品控与库存",
+        "output": "结构化 JSON"
+      },
+      "scoped_key": "demo-scope-supply_chain",
+      "whitelist": [
+        "read_sku",
+        "check_inventory",
+        "list_alternative_batches",
+        "allocate_stock"
+      ],
+      "scope": [
+        "product:read",
+        "inventory:read",
+        "inventory:allocate"
+      ],
+      "approval_role": "supply_chain_supervisor"
+    }
+  },
+  "obo_roles": {
+    "campaign_operator": {
+      "permissions": [
+        "ads:read",
+        "ads:write",
+        "canvas:read",
+        "canvas:write",
+        "inventory:read",
+        "material:read",
+        "product:read"
+      ]
+    },
+    "campaign_assistant": {
+      "permissions": [
+        "product:read",
+        "inventory:read",
+        "ads:read"
+      ]
+    },
+    "campaign_supervisor": {
+      "permissions": [
+        "ads:read"
+      ],
+      "approval_roles": [
+        "advertising_supervisor"
+      ]
+    },
+    "stock_operator": {
+      "permissions": [
+        "product:read",
+        "inventory:read",
+        "inventory:allocate"
+      ]
+    },
+    "stock_supervisor": {
+      "permissions": [
+        "inventory:read"
+      ],
+      "approval_roles": [
+        "supply_chain_supervisor"
+      ]
+    }
+  },
+  "employees": {
+    "STAFF-CAMPAIGN": {
+      "roles": [
+        "campaign_operator"
+      ],
+      "sites": [
+        "demo_shop"
+      ]
+    },
+    "STAFF-ASSISTANT": {
+      "roles": [
+        "campaign_assistant"
+      ],
+      "sites": [
+        "demo_shop"
+      ]
+    },
+    "STAFF-SUPERVISOR": {
+      "roles": [
+        "campaign_supervisor"
+      ],
+      "sites": [
+        "demo_shop"
+      ]
+    },
+    "STAFF-OTHER-SITE": {
+      "roles": [
+        "campaign_operator"
+      ],
+      "sites": [
+        "demo_other_shop"
+      ]
+    },
+    "STAFF-STOCK": {
+      "roles": [
+        "stock_operator"
+      ],
+      "sites": [
+        "demo_shop"
+      ]
+    },
+    "STAFF-STOCK-SUPERVISOR": {
+      "roles": [
+        "stock_supervisor"
+      ],
+      "sites": [
+        "demo_shop"
+      ]
+    }
+  },
+  "output_rules": {
+    "version": "eval_evolved_rules_v1",
+    "derived_from": "gray_release_task_eval_v1",
+    "max_regenerations": 2,
+    "required_fields": [
+      "title",
+      "copy",
+      "sku_id",
+      "composition"
+    ],
+    "field_types": {
+      "title": "string",
+      "copy": "string",
+      "sku_id": "string",
+      "composition": "object",
+      "compliance_labels": "string_array"
+    }
+  }
+}

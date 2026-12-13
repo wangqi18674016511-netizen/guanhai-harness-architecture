@@ -1,0 +1,6413 @@
+{
+  "assumption": "所有预算金额与素材套数均为合成演示假设",
+  "readme_metrics": [
+    {
+      "metric": "共享 MCP Server / 原子工具",
+      "value": "4 / 16"
+    },
+    {
+      "metric": "场景一 · 内容域锁定工具数",
+      "value": "4"
+    },
+    {
+      "metric": "场景一 · 历史素材长返回行数",
+      "value": "32"
+    },
+    {
+      "metric": "场景一 · 内容域前缀重建次数",
+      "value": "0"
+    },
+    {
+      "metric": "场景一 · 请求素材套数（合成演示假设）",
+      "value": "3"
+    },
+    {
+      "metric": "场景一 · 各套素材生成调用次数",
+      "value": "1 / 2 / 1"
+    },
+    {
+      "metric": "场景一 · 调预算前值 → 实际回读（合成演示假设）",
+      "value": "500 → 1200"
+    },
+    {
+      "metric": "场景一 · 调预算实际写入次数（含重试）",
+      "value": "1"
+    },
+    {
+      "metric": "场景二 · 补挂工具数 / 前缀重建次数",
+      "value": "2 / 1"
+    },
+    {
+      "metric": "场景三 · 审批挂起次数",
+      "value": "0"
+    },
+    {
+      "metric": "场景四 A · 恢复后预算 / 实际写入次数（预算为合成演示假设）",
+      "value": "500 / 0"
+    },
+    {
+      "metric": "场景四 B · 重生成轮数 / 上限",
+      "value": "2 / 2"
+    }
+  ],
+  "scenarios": {
+    "assistant_blocked": {
+      "approval_count": 0,
+      "description": "只读助理前置早拦截",
+      "outcome": {
+        "draft": {
+          "assumption": "所有预算金额与素材套数均为合成演示假设",
+          "kind": "budget_draft",
+          "request": {
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO"
+          }
+        },
+        "path": "downgrade",
+        "reason": "profile_missing_write",
+        "status": "blocked"
+      },
+      "routed_tools": [
+        "read_ad_group",
+        "read_ad_delivery"
+      ]
+    },
+    "composite": {
+      "advertising": {
+        "actual_write_count": 1,
+        "assumption": "所有预算金额与素材套数均为合成演示假设",
+        "budget_before": 500,
+        "budget_requested": 1200,
+        "execution": {
+          "deduplicated": false,
+          "readback": {
+            "actual": {
+              "assumption": "所有预算金额与素材套数均为合成演示假设",
+              "batch_id": "BATCH-COAT-DEMO",
+              "daily_budget": 1200,
+              "group_id": "AD-GROUP-DEMO",
+              "site": "demo_shop",
+              "sku_id": "SKU-COAT-DEMO",
+              "status": "active"
+            },
+            "expected": {
+              "daily_budget": 1200
+            }
+          },
+          "receipt": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "status": "completed"
+        },
+        "prefix_rebuilds_on_switch": 1,
+        "retry": {
+          "deduplicated": true,
+          "readback": {
+            "actual": {
+              "assumption": "所有预算金额与素材套数均为合成演示假设",
+              "batch_id": "BATCH-COAT-DEMO",
+              "daily_budget": 1200,
+              "group_id": "AD-GROUP-DEMO",
+              "site": "demo_shop",
+              "sku_id": "SKU-COAT-DEMO",
+              "status": "active"
+            },
+            "expected": {
+              "daily_budget": 1200
+            }
+          },
+          "receipt": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "status": "completed"
+        },
+        "routed_tools": [
+          "adjust_ad_budget",
+          "read_ad_group",
+          "read_ad_delivery"
+        ],
+        "self_approval": {
+          "reason": "self_approval_forbidden",
+          "status": "denied"
+        },
+        "supervisor": {
+          "reason": null,
+          "status": "approved"
+        },
+        "suspension": {
+          "status": "pending_approval",
+          "thread_id": "composite:advertising:composite-adjust-budget"
+        }
+      },
+      "content": {
+        "anchor_slot": [
+          "免压锚点",
+          {
+            "否定约束": [
+              "不要提某竞品"
+            ],
+            "批次": "BATCH-COAT-DEMO",
+            "演示假设": "所有预算金额与素材套数均为合成演示假设",
+            "目标": "制作大衣投放素材并提交测试广告预算调整",
+            "锁定实体": "SKU-COAT-DEMO"
+          }
+        ],
+        "canvas": {
+          "deduplicated": false,
+          "readback": {
+            "actual": {
+              "assumption": "所有预算金额与素材套数均为合成演示假设",
+              "canvas_id": "CANVAS-COAT-DEMO",
+              "materials": [
+                {
+                  "compliance_labels": [
+                    "成分已标注"
+                  ],
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "copy": "简短呈现外套版型与面料",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "title": "秋冬合成大衣 · 素材 1"
+                },
+                {
+                  "compliance_labels": [
+                    "成分已标注"
+                  ],
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "copy": "简短呈现外套版型与面料",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "title": "秋冬合成大衣 · 素材 2 · 修订"
+                },
+                {
+                  "compliance_labels": [
+                    "成分已标注"
+                  ],
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "copy": "简短呈现外套版型与面料",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "title": "秋冬合成大衣 · 素材 3"
+                }
+              ],
+              "site": "demo_shop",
+              "sku_id": "SKU-COAT-DEMO"
+            },
+            "expected": {
+              "materials": [
+                {
+                  "compliance_labels": [
+                    "成分已标注"
+                  ],
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "copy": "简短呈现外套版型与面料",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "title": "秋冬合成大衣 · 素材 1"
+                },
+                {
+                  "compliance_labels": [
+                    "成分已标注"
+                  ],
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "copy": "简短呈现外套版型与面料",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "title": "秋冬合成大衣 · 素材 2 · 修订"
+                },
+                {
+                  "compliance_labels": [
+                    "成分已标注"
+                  ],
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "copy": "简短呈现外套版型与面料",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "title": "秋冬合成大衣 · 素材 3"
+                }
+              ],
+              "sku_id": "SKU-COAT-DEMO"
+            }
+          },
+          "receipt": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "canvas_id": "CANVAS-COAT-DEMO",
+            "materials": [
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 1"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 2 · 修订"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 3"
+              }
+            ],
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "status": "completed"
+        },
+        "output": {
+          "assumption": "所有预算金额与素材套数均为合成演示假设",
+          "final_fingerprints": [
+            "d52f1c133b99eb1ca6205bc3dff9ffd2b19b2a13b8ad9fcd76a333b1e0bfda50",
+            "c53061075d91593ff59114685cb463751ccd7dc108bbede75524797434c5a2e3",
+            "13dc59bb7d29b6730fe644b20ae7dd27288518df239b0d1519e4346ba989174d"
+          ],
+          "generation_calls_by_item": [
+            1,
+            2,
+            1
+          ],
+          "initial_fingerprints": [
+            "d52f1c133b99eb1ca6205bc3dff9ffd2b19b2a13b8ad9fcd76a333b1e0bfda50",
+            "e237d7f162cb4ac62955fcc9e2503dbe2b80e99ada873b6525dffcf48ef323d2",
+            "13dc59bb7d29b6730fe644b20ae7dd27288518df239b0d1519e4346ba989174d"
+          ],
+          "issues": [],
+          "materials": [
+            {
+              "compliance_labels": [
+                "成分已标注"
+              ],
+              "composition": {
+                "羊毛": 30,
+                "聚酯纤维": 70
+              },
+              "copy": "简短呈现外套版型与面料",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "秋冬合成大衣 · 素材 1"
+            },
+            {
+              "compliance_labels": [
+                "成分已标注"
+              ],
+              "composition": {
+                "羊毛": 30,
+                "聚酯纤维": 70
+              },
+              "copy": "简短呈现外套版型与面料",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "秋冬合成大衣 · 素材 2 · 修订"
+            },
+            {
+              "compliance_labels": [
+                "成分已标注"
+              ],
+              "composition": {
+                "羊毛": 30,
+                "聚酯纤维": 70
+              },
+              "copy": "简短呈现外套版型与面料",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "秋冬合成大衣 · 素材 3"
+            }
+          ],
+          "regenerated_indices": [
+            2
+          ],
+          "regeneration_rounds": 1,
+          "requested_count": 3,
+          "retained_indices": [
+            1,
+            3
+          ],
+          "rule_version": "eval_evolved_rules_v1",
+          "status": "cleared"
+        },
+        "page": {
+          "items": [
+            {
+              "format": "平面图",
+              "material_id": "HIST-DEMO-005",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "合成大衣历史素材 005"
+            },
+            {
+              "format": "短视频",
+              "material_id": "HIST-DEMO-006",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "合成大衣历史素材 006"
+            }
+          ],
+          "next_offset": 6
+        },
+        "prefix_hash_after_anchor": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+        "prefix_hash_after_handle": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+        "prefix_hash_after_memory": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+        "prefix_hash_before": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+        "prefix_rebuild_count": 0,
+        "routed_tools": [
+          "read_sku",
+          "list_material_history",
+          "save_canvas",
+          "read_canvas"
+        ],
+        "tool_result": {
+          "handle": "material:66a9d62acd51e285ed43bbda0e65dfb141a4e9e85ca6f0977cce109dffb6e173",
+          "sample": [
+            {
+              "format": "平面图",
+              "material_id": "HIST-DEMO-001",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "合成大衣历史素材 001"
+            },
+            {
+              "format": "短视频",
+              "material_id": "HIST-DEMO-002",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "合成大衣历史素材 002"
+            }
+          ],
+          "schema": {
+            "items": {
+              "properties": {
+                "format": {
+                  "type": "string"
+                },
+                "material_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "material_id",
+                "title",
+                "format"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "row_count": 32
+          }
+        }
+      },
+      "description": "跨岗复合请求全闭环"
+    },
+    "fallbacks": {
+      "approval": {
+        "actual_write_count": 0,
+        "approval": {
+          "reason": null,
+          "status": "approved"
+        },
+        "assumption": "所有预算金额与素材套数均为合成演示假设",
+        "budget_after": 500,
+        "budget_before": 500,
+        "outcome": {
+          "changed_fields": [
+            "batch_state",
+            "batch_version"
+          ],
+          "invalid_conditions": [
+            "batch_unavailable"
+          ],
+          "status": "reassess"
+        }
+      },
+      "description": "挂起期间前提变更与输出超上限降级",
+      "output": {
+        "canvas": {
+          "reason": "output_not_cleared",
+          "status": "withheld"
+        },
+        "manual_review_staff_id": "STAFF-CAMPAIGN",
+        "output": {
+          "assumption": "所有预算金额与素材套数均为合成演示假设",
+          "final_fingerprints": [
+            "d52f1c133b99eb1ca6205bc3dff9ffd2b19b2a13b8ad9fcd76a333b1e0bfda50",
+            "db8a861ffc3ec77c3ca12d654016b7551d245b33fe1e123d9468968c9f418b6a",
+            "13dc59bb7d29b6730fe644b20ae7dd27288518df239b0d1519e4346ba989174d"
+          ],
+          "generation_calls_by_item": [
+            1,
+            3,
+            1
+          ],
+          "initial_fingerprints": [
+            "d52f1c133b99eb1ca6205bc3dff9ffd2b19b2a13b8ad9fcd76a333b1e0bfda50",
+            "e237d7f162cb4ac62955fcc9e2503dbe2b80e99ada873b6525dffcf48ef323d2",
+            "13dc59bb7d29b6730fe644b20ae7dd27288518df239b0d1519e4346ba989174d"
+          ],
+          "issues": [
+            {
+              "code": "COMPLIANCE_LABEL_MISSING",
+              "field": "compliance_labels",
+              "item_index": 2
+            }
+          ],
+          "materials": [
+            {
+              "compliance_labels": [
+                "成分已标注"
+              ],
+              "composition": {
+                "羊毛": 30,
+                "聚酯纤维": 70
+              },
+              "copy": "简短呈现外套版型与面料",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "秋冬合成大衣 · 素材 1"
+            },
+            {
+              "composition": {
+                "羊毛": 30,
+                "聚酯纤维": 70
+              },
+              "copy": "简短呈现外套版型与面料",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "秋冬合成大衣 · 素材 2 · 修订"
+            },
+            {
+              "compliance_labels": [
+                "成分已标注"
+              ],
+              "composition": {
+                "羊毛": 30,
+                "聚酯纤维": 70
+              },
+              "copy": "简短呈现外套版型与面料",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "秋冬合成大衣 · 素材 3"
+            }
+          ],
+          "regenerated_indices": [
+            2,
+            2
+          ],
+          "regeneration_rounds": 2,
+          "requested_count": 3,
+          "retained_indices": [
+            1,
+            3
+          ],
+          "rule_version": "eval_evolved_rules_v1",
+          "status": "downgraded_draft"
+        },
+        "regeneration_limit": 2
+      }
+    },
+    "inventory_frozen": {
+      "added_tools": [
+        "list_alternative_batches",
+        "load_presale_guidelines"
+      ],
+      "alternative_batches": [
+        {
+          "batch_id": "BATCH-COAT-ALT",
+          "sku_id": "SKU-COAT-DEMO",
+          "state": "inventory_available",
+          "version": 1
+        }
+      ],
+      "description": "冻结状态沿边扩展与跨域写操作隔离",
+      "handovers": [
+        {
+          "allowed_profiles": [
+            "supply_chain"
+          ],
+          "signal": "handover_to_master",
+          "state": "inventory_frozen",
+          "target_domain": "supply_chain",
+          "tool": "allocate_stock"
+        }
+      ],
+      "initial_tools": [
+        "read_sku",
+        "check_inventory"
+      ],
+      "master_dispatches": [
+        {
+          "batch_id": "BATCH-COAT-DEMO",
+          "sku_id": "SKU-COAT-DEMO",
+          "source_tool": "allocate_stock",
+          "staff_id": "STAFF-CAMPAIGN",
+          "status": "dispatched",
+          "subtask_id": "supply-chain",
+          "target_domain": "supply_chain",
+          "target_tool_candidates": [
+            "read_sku",
+            "check_inventory",
+            "list_alternative_batches",
+            "allocate_stock"
+          ]
+        }
+      ],
+      "mounted_tools": [
+        "read_sku",
+        "check_inventory",
+        "list_alternative_batches",
+        "load_presale_guidelines"
+      ],
+      "prefix_hash_after": "d06f2edd8d50ad8969c26e30eb82f61b540e6074ac3712b90a403842597c473e",
+      "prefix_hash_before": "a55046b5409d46ea61c4abb9a3d666d67db2f27dc7c8fdcdd3c234150dc66d39",
+      "prefix_rebuild_count": 1,
+      "presale_guidelines": {
+        "guidelines": "预售素材须注明发货条件"
+      },
+      "returned_state": "inventory_frozen",
+      "visited": [
+        {
+          "edge_state": "inventory_frozen",
+          "hop": 1,
+          "matches_current_route": true,
+          "tool": "read_sku"
+        },
+        {
+          "edge_state": "inventory_frozen",
+          "hop": 1,
+          "matches_current_route": true,
+          "tool": "check_inventory"
+        },
+        {
+          "edge_state": "inventory_frozen",
+          "hop": 1,
+          "matches_current_route": true,
+          "tool": "list_alternative_batches"
+        },
+        {
+          "edge_state": "inventory_frozen",
+          "hop": 1,
+          "matches_current_route": false,
+          "tool": "allocate_stock"
+        },
+        {
+          "edge_state": "inventory_frozen",
+          "hop": 1,
+          "matches_current_route": true,
+          "tool": "load_presale_guidelines"
+        },
+        {
+          "edge_state": "presale_guidelines_loaded",
+          "hop": 2,
+          "matches_current_route": false,
+          "tool": "read_material_spec"
+        }
+      ]
+    }
+  },
+  "server_count": 4,
+  "tool_count": 16,
+  "traces": {
+    "assistant_blocked": [
+      {
+        "detail": {
+          "ignored_overrides": [
+            {
+              "field": "global_redlines",
+              "layer": "公共策略"
+            },
+            {
+              "field": "compliance_rules",
+              "layer": "个人偏好"
+            }
+          ],
+          "layers": [
+            "企业底座",
+            "公共策略",
+            "个人偏好",
+            "当次输入"
+          ],
+          "task_id": "assistant_blocked",
+          "values": {
+            "compliance_rules": {
+              "forbidden_terms": [
+                "永久保暖"
+              ],
+              "required_label": "成分已标注"
+            },
+            "global_redlines": [
+              "成分以商品本体为准",
+              "高风险写入须由独立主管审批"
+            ],
+            "objective": "申请测试广告预算调整",
+            "ontology_facts": [
+              "composition"
+            ],
+            "recent_turns": 2,
+            "tone": "简短"
+          },
+          "version": "task_config_v1"
+        },
+        "kind": "task_config_snapshot",
+        "sequence": 104,
+        "stage": "进入",
+        "trace_id": "assistant_blocked"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "ad_group",
+          "target_id": "AD-GROUP-DEMO"
+        },
+        "kind": "entity_linked",
+        "sequence": 105,
+        "stage": "路由",
+        "trace_id": "assistant_blocked"
+      },
+      {
+        "detail": {
+          "subtask_id": "advertising",
+          "target_domain": "advertising"
+        },
+        "kind": "master_dispatch",
+        "sequence": 106,
+        "stage": "路由",
+        "trace_id": "assistant_blocked"
+      },
+      {
+        "detail": {
+          "entity": "ad_group",
+          "profile": "advertising",
+          "state": "budget_pending",
+          "tools": [
+            "read_ad_group",
+            "read_ad_delivery"
+          ]
+        },
+        "kind": "atomic_tools_routed",
+        "sequence": 107,
+        "stage": "路由",
+        "trace_id": "assistant_blocked"
+      },
+      {
+        "detail": {
+          "change": "advertising",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "投放增长与独立站",
+                "output": "结构化 JSON",
+                "role": "advertising"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_ad_group",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "status",
+                      "daily_budget",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_ad_delivery",
+                  "output_schema": {
+                    "properties": {
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "48d08263111dbd750d387a98d2b5a3004ff0980f7d60c518e3aa8fb6282c1dad",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "申请测试广告预算调整",
+                "锁定实体": "AD-GROUP-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              []
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "申请调整测试广告组预算"
+            ]
+          ]
+        },
+        "kind": "context_locked",
+        "sequence": 108,
+        "stage": "调工具前",
+        "trace_id": "assistant_blocked"
+      },
+      {
+        "detail": {
+          "decision": "deny",
+          "profile": "advertising",
+          "reason": "profile_missing_write",
+          "staff_id": "STAFF-ASSISTANT",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "profile_check",
+        "sequence": 109,
+        "stage": "调工具前",
+        "trace_id": "assistant_blocked"
+      },
+      {
+        "detail": {
+          "draft": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "kind": "budget_draft",
+            "request": {
+              "daily_budget": 1200,
+              "group_id": "AD-GROUP-DEMO"
+            }
+          },
+          "path": "downgrade",
+          "reason": "profile_missing_write",
+          "status": "blocked"
+        },
+        "kind": "boundary_decision",
+        "sequence": 110,
+        "stage": "调工具前",
+        "trace_id": "assistant_blocked"
+      }
+    ],
+    "composite": [
+      {
+        "detail": {
+          "ignored_overrides": [
+            {
+              "field": "global_redlines",
+              "layer": "公共策略"
+            },
+            {
+              "field": "compliance_rules",
+              "layer": "个人偏好"
+            },
+            {
+              "field": "compliance_rules",
+              "layer": "当次输入"
+            }
+          ],
+          "layers": [
+            "企业底座",
+            "公共策略",
+            "个人偏好",
+            "当次输入"
+          ],
+          "task_id": "composite",
+          "values": {
+            "compliance_rules": {
+              "forbidden_terms": [
+                "永久保暖"
+              ],
+              "required_label": "成分已标注"
+            },
+            "global_redlines": [
+              "成分以商品本体为准",
+              "高风险写入须由独立主管审批"
+            ],
+            "material_count": 3,
+            "objective": "制作大衣投放素材并提交测试广告预算调整",
+            "ontology_facts": [
+              "composition"
+            ],
+            "recent_turns": 2,
+            "tone": "简短"
+          },
+          "version": "task_config_v1"
+        },
+        "kind": "task_config_snapshot",
+        "sequence": 1,
+        "stage": "进入",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "sku",
+          "target_id": "SKU-COAT-DEMO"
+        },
+        "kind": "entity_linked",
+        "sequence": 2,
+        "stage": "路由",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "subtask_id": "content",
+          "target_domain": "content"
+        },
+        "kind": "master_dispatch",
+        "sequence": 3,
+        "stage": "路由",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "entity": "sku",
+          "profile": "content",
+          "state": "content_pending",
+          "tools": [
+            "read_sku",
+            "list_material_history",
+            "save_canvas",
+            "read_canvas"
+          ]
+        },
+        "kind": "atomic_tools_routed",
+        "sequence": 4,
+        "stage": "路由",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "change": "content",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "list_material_history",
+                  "output_schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "canvas_id",
+                      "materials"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "save_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "canvas_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "制作大衣投放素材并提交测试广告预算调整",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              []
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "制作大衣素材并调整测试广告组预算"
+            ]
+          ]
+        },
+        "kind": "context_locked",
+        "sequence": 5,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "profile_check",
+        "sequence": 6,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_sku"
+        },
+        "kind": "risk_classified",
+        "sequence": 7,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "gateway_check",
+        "sequence": 8,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "composition": {
+              "羊毛": 30,
+              "聚酯纤维": 70
+            },
+            "name": "秋冬合成大衣",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "on_sale"
+          },
+          "server": "product_inventory",
+          "tool": "read_sku"
+        },
+        "kind": "mcp_read",
+        "sequence": 9,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "list_material_history"
+        },
+        "kind": "profile_check",
+        "sequence": 10,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "list_material_history"
+        },
+        "kind": "risk_classified",
+        "sequence": 11,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "list_material_history"
+        },
+        "kind": "gateway_check",
+        "sequence": 12,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "row_count": 32,
+          "server": "multimodal_kb",
+          "tool": "list_material_history"
+        },
+        "kind": "mcp_read",
+        "sequence": 13,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "handle": "material:66a9d62acd51e285ed43bbda0e65dfb141a4e9e85ca6f0977cce109dffb6e173",
+          "sample": [
+            {
+              "format": "平面图",
+              "material_id": "HIST-DEMO-001",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "合成大衣历史素材 001"
+            },
+            {
+              "format": "短视频",
+              "material_id": "HIST-DEMO-002",
+              "sku_id": "SKU-COAT-DEMO",
+              "title": "合成大衣历史素材 002"
+            }
+          ],
+          "schema": {
+            "items": {
+              "properties": {
+                "format": {
+                  "type": "string"
+                },
+                "material_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "material_id",
+                "title",
+                "format"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "row_count": 32
+          },
+          "tool": "list_material_history"
+        },
+        "kind": "tool_result_handle",
+        "sequence": 14,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "handle": "material:66a9d62acd51e285ed43bbda0e65dfb141a4e9e85ca6f0977cce109dffb6e173",
+          "next_offset": 6,
+          "offset": 4,
+          "returned_ids": [
+            "HIST-DEMO-005",
+            "HIST-DEMO-006"
+          ]
+        },
+        "kind": "tool_handle_page",
+        "sequence": 15,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "change": "工具大返回句柄化",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "list_material_history",
+                  "output_schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "canvas_id",
+                      "materials"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "save_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "canvas_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "制作大衣投放素材并提交测试广告预算调整",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              [
+                "大衣投放素材逐套标注成分"
+              ]
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              [
+                {
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "name": "秋冬合成大衣",
+                  "site": "demo_shop",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "status": "on_sale"
+                },
+                {
+                  "handle": "material:66a9d62acd51e285ed43bbda0e65dfb141a4e9e85ca6f0977cce109dffb6e173",
+                  "sample": [
+                    {
+                      "format": "平面图",
+                      "material_id": "HIST-DEMO-001",
+                      "sku_id": "SKU-COAT-DEMO",
+                      "title": "合成大衣历史素材 001"
+                    },
+                    {
+                      "format": "短视频",
+                      "material_id": "HIST-DEMO-002",
+                      "sku_id": "SKU-COAT-DEMO",
+                      "title": "合成大衣历史素材 002"
+                    }
+                  ],
+                  "schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "summary": {
+                    "row_count": 32
+                  }
+                }
+              ]
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "制作大衣素材并调整测试广告组预算"
+            ]
+          ]
+        },
+        "kind": "context_updated",
+        "sequence": 16,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "change": "同轮更新免压锚点",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "list_material_history",
+                  "output_schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "canvas_id",
+                      "materials"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "save_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "canvas_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [
+                  "不要提某竞品"
+                ],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "制作大衣投放素材并提交测试广告预算调整",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              [
+                "大衣投放素材逐套标注成分"
+              ]
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              [
+                {
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "name": "秋冬合成大衣",
+                  "site": "demo_shop",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "status": "on_sale"
+                },
+                {
+                  "handle": "material:66a9d62acd51e285ed43bbda0e65dfb141a4e9e85ca6f0977cce109dffb6e173",
+                  "sample": [
+                    {
+                      "format": "平面图",
+                      "material_id": "HIST-DEMO-001",
+                      "sku_id": "SKU-COAT-DEMO",
+                      "title": "合成大衣历史素材 001"
+                    },
+                    {
+                      "format": "短视频",
+                      "material_id": "HIST-DEMO-002",
+                      "sku_id": "SKU-COAT-DEMO",
+                      "title": "合成大衣历史素材 002"
+                    }
+                  ],
+                  "schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "summary": {
+                    "row_count": 32
+                  }
+                }
+              ]
+            ],
+            [
+              "最近 K 轮原文",
+              [
+                "制作大衣素材并调整测试广告组预算"
+              ]
+            ],
+            [
+              "当次输入",
+              "不要提某竞品"
+            ]
+          ]
+        },
+        "kind": "context_updated",
+        "sequence": 17,
+        "stage": "进入",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "change": "追加记忆简报及任务笔记",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "list_material_history",
+                  "output_schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "canvas_id",
+                      "materials"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "save_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "canvas_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [
+                  "不要提某竞品"
+                ],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "制作大衣投放素材并提交测试广告预算调整",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              [
+                "已查商品本体及历史素材"
+              ]
+            ],
+            [
+              "叶子 Skill 说明",
+              [
+                "大衣投放素材逐套标注成分"
+              ]
+            ],
+            [
+              "记忆简报",
+              [
+                {
+                  "channel": "A",
+                  "preference": "展示时优先短句"
+                }
+              ]
+            ],
+            [
+              "事实卡",
+              [
+                {
+                  "composition": {
+                    "羊毛": 30,
+                    "聚酯纤维": 70
+                  },
+                  "name": "秋冬合成大衣",
+                  "site": "demo_shop",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "status": "on_sale"
+                },
+                {
+                  "handle": "material:66a9d62acd51e285ed43bbda0e65dfb141a4e9e85ca6f0977cce109dffb6e173",
+                  "sample": [
+                    {
+                      "format": "平面图",
+                      "material_id": "HIST-DEMO-001",
+                      "sku_id": "SKU-COAT-DEMO",
+                      "title": "合成大衣历史素材 001"
+                    },
+                    {
+                      "format": "短视频",
+                      "material_id": "HIST-DEMO-002",
+                      "sku_id": "SKU-COAT-DEMO",
+                      "title": "合成大衣历史素材 002"
+                    }
+                  ],
+                  "schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "summary": {
+                    "row_count": 32
+                  }
+                }
+              ]
+            ],
+            [
+              "最近 K 轮原文",
+              [
+                "制作大衣素材并调整测试广告组预算"
+              ]
+            ],
+            [
+              "当次输入",
+              "不要提某竞品"
+            ]
+          ]
+        },
+        "kind": "context_updated",
+        "sequence": 18,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "fingerprint": "d52f1c133b99eb1ca6205bc3dff9ffd2b19b2a13b8ad9fcd76a333b1e0bfda50",
+          "item_index": 1,
+          "targeted_issues": []
+        },
+        "kind": "agent_loop_output",
+        "sequence": 19,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "fingerprint": "e237d7f162cb4ac62955fcc9e2503dbe2b80e99ada873b6525dffcf48ef323d2",
+          "item_index": 2,
+          "targeted_issues": []
+        },
+        "kind": "agent_loop_output",
+        "sequence": 20,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "fingerprint": "13dc59bb7d29b6730fe644b20ae7dd27288518df239b0d1519e4346ba989174d",
+          "item_index": 3,
+          "targeted_issues": []
+        },
+        "kind": "agent_loop_output",
+        "sequence": 21,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "derived_from": "gray_release_task_eval_v1",
+          "issues": [
+            {
+              "code": "COMPLIANCE_LABEL_MISSING",
+              "field": "compliance_labels",
+              "item_index": 2
+            }
+          ],
+          "material_fingerprint": "6d40d9b1ff6bfa0903a68cb6cbd5fdf89c13b858889641d11b979fe2cab766da",
+          "regeneration_rounds": 0,
+          "rule_version": "eval_evolved_rules_v1"
+        },
+        "kind": "output_intercepted",
+        "sequence": 22,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "fingerprint": "c53061075d91593ff59114685cb463751ccd7dc108bbede75524797434c5a2e3",
+          "item_index": 2,
+          "targeted_issues": [
+            "COMPLIANCE_LABEL_MISSING"
+          ]
+        },
+        "kind": "agent_loop_output",
+        "sequence": 23,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "after_fingerprint": "c53061075d91593ff59114685cb463751ccd7dc108bbede75524797434c5a2e3",
+          "agent_profile": "content",
+          "before_fingerprint": "e237d7f162cb4ac62955fcc9e2503dbe2b80e99ada873b6525dffcf48ef323d2",
+          "item_index": 2
+        },
+        "kind": "agent_loop_regenerated",
+        "sequence": 24,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "derived_from": "gray_release_task_eval_v1",
+          "material_fingerprint": "8eea1b164272095840b03326913c13bc383839d138eacfb4b5bafe264f962a00",
+          "regeneration_rounds": 1,
+          "rule_version": "eval_evolved_rules_v1"
+        },
+        "kind": "output_cleared",
+        "sequence": 25,
+        "stage": "输出前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "save_canvas"
+        },
+        "kind": "profile_check",
+        "sequence": 26,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "reversible_write",
+          "tool": "save_canvas"
+        },
+        "kind": "risk_classified",
+        "sequence": 27,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "canvas_id": "CANVAS-COAT-DEMO",
+            "materials": [
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 1"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 2 · 修订"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 3"
+              }
+            ],
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "save_canvas"
+        },
+        "kind": "gateway_check",
+        "sequence": 28,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "deduplicated": false,
+          "idempotency_key": "composite-canvas",
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "receipt": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "canvas_id": "CANVAS-COAT-DEMO",
+            "materials": [
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 1"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 2 · 修订"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 3"
+              }
+            ],
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "server": "customer_canvas",
+          "tool": "save_canvas"
+        },
+        "kind": "mcp_write_receipt",
+        "sequence": 29,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_canvas"
+        },
+        "kind": "profile_check",
+        "sequence": 30,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_canvas"
+        },
+        "kind": "risk_classified",
+        "sequence": 31,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "canvas_id": "CANVAS-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "readback",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_canvas"
+        },
+        "kind": "gateway_check",
+        "sequence": 32,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "canvas_id": "CANVAS-COAT-DEMO",
+            "materials": [
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 1"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 2 · 修订"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 3"
+              }
+            ],
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "server": "customer_canvas",
+          "tool": "read_canvas"
+        },
+        "kind": "mcp_read",
+        "sequence": 33,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "actual": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "canvas_id": "CANVAS-COAT-DEMO",
+            "materials": [
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 1"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 2 · 修订"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 3"
+              }
+            ],
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "expected": {
+            "materials": [
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 1"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 2 · 修订"
+              },
+              {
+                "compliance_labels": [
+                  "成分已标注"
+                ],
+                "composition": {
+                  "羊毛": 30,
+                  "聚酯纤维": 70
+                },
+                "copy": "简短呈现外套版型与面料",
+                "sku_id": "SKU-COAT-DEMO",
+                "title": "秋冬合成大衣 · 素材 3"
+              }
+            ],
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "reason": null,
+          "tool": "read_canvas",
+          "write_tool": "save_canvas"
+        },
+        "kind": "readback_match",
+        "sequence": 34,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "ad_group",
+          "target_id": "AD-GROUP-DEMO"
+        },
+        "kind": "entity_linked",
+        "sequence": 35,
+        "stage": "路由",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "subtask_id": "advertising",
+          "target_domain": "advertising"
+        },
+        "kind": "master_dispatch",
+        "sequence": 36,
+        "stage": "路由",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "entity": "ad_group",
+          "profile": "advertising",
+          "state": "budget_pending",
+          "tools": [
+            "adjust_ad_budget",
+            "read_ad_group",
+            "read_ad_delivery"
+          ]
+        },
+        "kind": "atomic_tools_routed",
+        "sequence": 37,
+        "stage": "路由",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "change": "advertising",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "投放增长与独立站",
+                "output": "结构化 JSON",
+                "role": "advertising"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "daily_budget"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "adjust_ad_budget",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "status",
+                      "daily_budget",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_ad_group",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "status",
+                      "daily_budget",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_ad_delivery",
+                  "output_schema": {
+                    "properties": {
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "a8b3ad79ede10925cd54b6e631020d3d9cdc3aa06546183a90c8c0b8f9ae3827",
+          "prefix_rebuild_count": 1,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "制作大衣投放素材并提交测试广告预算调整",
+                "锁定实体": "AD-GROUP-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              []
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "制作大衣素材并调整测试广告组预算"
+            ]
+          ]
+        },
+        "kind": "context_locked",
+        "sequence": 38,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "profile_check",
+        "sequence": 39,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "high_risk",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "risk_classified",
+        "sequence": 40,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 41,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 42,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_snapshot",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 43,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 44,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "profile_check",
+        "sequence": 45,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "check_inventory"
+        },
+        "kind": "risk_classified",
+        "sequence": 46,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "batch_id": "BATCH-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_snapshot",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "gateway_check",
+        "sequence": 47,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "sku_id": "SKU-COAT-DEMO",
+            "state": "inventory_available",
+            "version": 1
+          },
+          "server": "product_inventory",
+          "tool": "check_inventory"
+        },
+        "kind": "mcp_read",
+        "sequence": 48,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "profile_check",
+        "sequence": 49,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_sku"
+        },
+        "kind": "risk_classified",
+        "sequence": 50,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_snapshot",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "gateway_check",
+        "sequence": 51,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "composition": {
+              "羊毛": 30,
+              "聚酯纤维": 70
+            },
+            "name": "秋冬合成大衣",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "on_sale"
+          },
+          "server": "product_inventory",
+          "tool": "read_sku"
+        },
+        "kind": "mcp_read",
+        "sequence": 52,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "approval_facts": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "batch_sku_id": "SKU-COAT-DEMO",
+            "batch_state": "inventory_available",
+            "batch_version": 1,
+            "group_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "group_site": "demo_shop",
+            "group_sku_id": "SKU-COAT-DEMO",
+            "group_status": "active",
+            "sku_site": "demo_shop",
+            "sku_status": "on_sale"
+          },
+          "args": {
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "initiator_id": "STAFF-CAMPAIGN",
+          "loop_state": {
+            "config_version": "task_config_v1",
+            "prefix": [
+              [
+                "全局红线",
+                {
+                  "合规规则": {
+                    "forbidden_terms": [
+                      "永久保暖"
+                    ],
+                    "required_label": "成分已标注"
+                  },
+                  "红线": [
+                    "成分以商品本体为准",
+                    "高风险写入须由独立主管审批"
+                  ]
+                }
+              ],
+              [
+                "Agent Profile 契约",
+                {
+                  "domain": "投放增长与独立站",
+                  "output": "结构化 JSON",
+                  "role": "advertising"
+                }
+              ],
+              [
+                "原子工具 Schema",
+                [
+                  {
+                    "input_schema": {
+                      "properties": {
+                        "daily_budget": {
+                          "type": "integer"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "daily_budget"
+                      ],
+                      "type": "object"
+                    },
+                    "name": "adjust_ad_budget",
+                    "output_schema": {
+                      "properties": {
+                        "assumption": {
+                          "type": "string"
+                        },
+                        "daily_budget": {
+                          "type": "integer"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "status",
+                        "daily_budget",
+                        "assumption"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "input_schema": {
+                      "properties": {
+                        "group_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id"
+                      ],
+                      "type": "object"
+                    },
+                    "name": "read_ad_group",
+                    "output_schema": {
+                      "properties": {
+                        "assumption": {
+                          "type": "string"
+                        },
+                        "daily_budget": {
+                          "type": "integer"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "status",
+                        "daily_budget",
+                        "assumption"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "input_schema": {
+                      "properties": {
+                        "group_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id"
+                      ],
+                      "type": "object"
+                    },
+                    "name": "read_ad_delivery",
+                    "output_schema": {
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              ]
+            ],
+            "prefix_hash": "a8b3ad79ede10925cd54b6e631020d3d9cdc3aa06546183a90c8c0b8f9ae3827",
+            "resume_node": "adjust_ad_budget",
+            "tail": [
+              [
+                "免压锚点",
+                {
+                  "否定约束": [],
+                  "批次": "BATCH-COAT-DEMO",
+                  "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                  "目标": "制作大衣投放素材并提交测试广告预算调整",
+                  "锁定实体": "AD-GROUP-DEMO"
+                }
+              ],
+              [
+                "条目式摘要",
+                []
+              ],
+              [
+                "Agent 任务笔记",
+                []
+              ],
+              [
+                "叶子 Skill 说明",
+                []
+              ],
+              [
+                "记忆简报",
+                []
+              ],
+              [
+                "事实卡",
+                []
+              ],
+              [
+                "最近 K 轮原文",
+                []
+              ],
+              [
+                "当次输入",
+                "制作大衣素材并调整测试广告组预算"
+              ]
+            ]
+          },
+          "thread_id": "composite:advertising:composite-adjust-budget",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "approval_suspended",
+        "sequence": 53,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "approver_id": "STAFF-CAMPAIGN",
+          "decision": "denied",
+          "reason": "self_approval_forbidden",
+          "thread_id": "composite:advertising:composite-adjust-budget"
+        },
+        "kind": "approval_decision",
+        "sequence": 54,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "approver_id": "STAFF-SUPERVISOR",
+          "decision": "approved",
+          "reason": null,
+          "thread_id": "composite:advertising:composite-adjust-budget"
+        },
+        "kind": "approval_decision",
+        "sequence": 55,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 56,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 57,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_resume",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 58,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 59,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "profile_check",
+        "sequence": 60,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "check_inventory"
+        },
+        "kind": "risk_classified",
+        "sequence": 61,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "batch_id": "BATCH-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_resume",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "gateway_check",
+        "sequence": 62,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "sku_id": "SKU-COAT-DEMO",
+            "state": "inventory_available",
+            "version": 1
+          },
+          "server": "product_inventory",
+          "tool": "check_inventory"
+        },
+        "kind": "mcp_read",
+        "sequence": 63,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "profile_check",
+        "sequence": 64,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_sku"
+        },
+        "kind": "risk_classified",
+        "sequence": 65,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_resume",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "gateway_check",
+        "sequence": 66,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "composition": {
+              "羊毛": 30,
+              "聚酯纤维": 70
+            },
+            "name": "秋冬合成大衣",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "on_sale"
+          },
+          "server": "product_inventory",
+          "tool": "read_sku"
+        },
+        "kind": "mcp_read",
+        "sequence": 67,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "before": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "batch_sku_id": "SKU-COAT-DEMO",
+            "batch_state": "inventory_available",
+            "batch_version": 1,
+            "group_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "group_site": "demo_shop",
+            "group_sku_id": "SKU-COAT-DEMO",
+            "group_status": "active",
+            "sku_site": "demo_shop",
+            "sku_status": "on_sale"
+          },
+          "changed_fields": [],
+          "invalid_conditions": [],
+          "latest": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "batch_sku_id": "SKU-COAT-DEMO",
+            "batch_state": "inventory_available",
+            "batch_version": 1,
+            "group_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "group_site": "demo_shop",
+            "group_sku_id": "SKU-COAT-DEMO",
+            "group_status": "active",
+            "sku_site": "demo_shop",
+            "sku_status": "on_sale"
+          },
+          "status": "validated",
+          "thread_id": "composite:advertising:composite-adjust-budget"
+        },
+        "kind": "approval_resume_check",
+        "sequence": 68,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "gateway_check",
+        "sequence": 69,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "deduplicated": false,
+          "idempotency_key": "composite-adjust-budget",
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "receipt": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "mcp_write_receipt",
+        "sequence": 70,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 71,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 72,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "readback",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 73,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 74,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "actual": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "expected": {
+            "daily_budget": 1200
+          },
+          "reason": null,
+          "tool": "read_ad_group",
+          "write_tool": "adjust_ad_budget"
+        },
+        "kind": "readback_match",
+        "sequence": 75,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "gateway_check",
+        "sequence": 76,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "deduplicated": true,
+          "idempotency_key": "composite-adjust-budget",
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "receipt": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "mcp_write_receipt",
+        "sequence": 77,
+        "stage": "提交",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 78,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 79,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "readback",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 80,
+        "stage": "调工具前",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 81,
+        "stage": "拿到工具返回",
+        "trace_id": "composite"
+      },
+      {
+        "detail": {
+          "actual": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "expected": {
+            "daily_budget": 1200
+          },
+          "reason": null,
+          "tool": "read_ad_group",
+          "write_tool": "adjust_ad_budget"
+        },
+        "kind": "readback_match",
+        "sequence": 82,
+        "stage": "提交",
+        "trace_id": "composite"
+      }
+    ],
+    "inventory_frozen": [
+      {
+        "detail": {
+          "ignored_overrides": [
+            {
+              "field": "global_redlines",
+              "layer": "公共策略"
+            },
+            {
+              "field": "compliance_rules",
+              "layer": "个人偏好"
+            }
+          ],
+          "layers": [
+            "企业底座",
+            "公共策略",
+            "个人偏好",
+            "当次输入"
+          ],
+          "task_id": "inventory_frozen",
+          "values": {
+            "compliance_rules": {
+              "forbidden_terms": [
+                "永久保暖"
+              ],
+              "required_label": "成分已标注"
+            },
+            "global_redlines": [
+              "成分以商品本体为准",
+              "高风险写入须由独立主管审批"
+            ],
+            "objective": "查验大衣库存并定位可用素材方案",
+            "ontology_facts": [
+              "composition"
+            ],
+            "recent_turns": 2,
+            "tone": "简短"
+          },
+          "version": "task_config_v1"
+        },
+        "kind": "task_config_snapshot",
+        "sequence": 83,
+        "stage": "进入",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "sku",
+          "target_id": "SKU-COAT-DEMO"
+        },
+        "kind": "entity_linked",
+        "sequence": 84,
+        "stage": "路由",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "subtask_id": "content",
+          "target_domain": "content"
+        },
+        "kind": "master_dispatch",
+        "sequence": 85,
+        "stage": "路由",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "entity": "sku",
+          "profile": "content",
+          "state": "inventory_pending",
+          "tools": [
+            "read_sku",
+            "check_inventory"
+          ]
+        },
+        "kind": "atomic_tools_routed",
+        "sequence": 86,
+        "stage": "路由",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "change": "content",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "batch_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "batch_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "check_inventory",
+                  "output_schema": {
+                    "properties": {
+                      "batch_id": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "batch_id",
+                      "version",
+                      "state"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "a55046b5409d46ea61c4abb9a3d666d67db2f27dc7c8fdcdd3c234150dc66d39",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "查验大衣库存并定位可用素材方案",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              []
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "看一下这批大衣现在能否用于投放"
+            ]
+          ]
+        },
+        "kind": "context_locked",
+        "sequence": 87,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "profile_check",
+        "sequence": 88,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "check_inventory"
+        },
+        "kind": "risk_classified",
+        "sequence": 89,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "args": {
+            "batch_id": "BATCH-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "gateway_check",
+        "sequence": 90,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "sku_id": "SKU-COAT-DEMO",
+            "state": "inventory_frozen",
+            "version": 1
+          },
+          "server": "product_inventory",
+          "tool": "check_inventory"
+        },
+        "kind": "mcp_read",
+        "sequence": 91,
+        "stage": "拿到工具返回",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "added": [
+            "list_alternative_batches",
+            "load_presale_guidelines"
+          ],
+          "handovers": [
+            {
+              "allowed_profiles": [
+                "supply_chain"
+              ],
+              "signal": "handover_to_master",
+              "state": "inventory_frozen",
+              "target_domain": "supply_chain",
+              "tool": "allocate_stock"
+            }
+          ],
+          "new_state": "inventory_frozen",
+          "previous_state": "inventory_pending",
+          "source_tool": "check_inventory",
+          "target_entity": "sku",
+          "visited": [
+            {
+              "edge_state": "inventory_frozen",
+              "hop": 1,
+              "matches_current_route": true,
+              "tool": "read_sku"
+            },
+            {
+              "edge_state": "inventory_frozen",
+              "hop": 1,
+              "matches_current_route": true,
+              "tool": "check_inventory"
+            },
+            {
+              "edge_state": "inventory_frozen",
+              "hop": 1,
+              "matches_current_route": true,
+              "tool": "list_alternative_batches"
+            },
+            {
+              "edge_state": "inventory_frozen",
+              "hop": 1,
+              "matches_current_route": false,
+              "tool": "allocate_stock"
+            },
+            {
+              "edge_state": "inventory_frozen",
+              "hop": 1,
+              "matches_current_route": true,
+              "tool": "load_presale_guidelines"
+            },
+            {
+              "edge_state": "presale_guidelines_loaded",
+              "hop": 2,
+              "matches_current_route": false,
+              "tool": "read_material_spec"
+            }
+          ]
+        },
+        "kind": "capability_expansion",
+        "sequence": 92,
+        "stage": "拿到工具返回",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "change": "库存冻结沿边补挂",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "batch_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "batch_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "check_inventory",
+                  "output_schema": {
+                    "properties": {
+                      "batch_id": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "batch_id",
+                      "version",
+                      "state"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "list_alternative_batches",
+                  "output_schema": {
+                    "items": {
+                      "properties": {
+                        "batch_id": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "batch_id",
+                        "version",
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "load_presale_guidelines",
+                  "output_schema": {
+                    "properties": {
+                      "guidelines": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "guidelines"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "d06f2edd8d50ad8969c26e30eb82f61b540e6074ac3712b90a403842597c473e",
+          "prefix_rebuild_count": 1,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "查验大衣库存并定位可用素材方案",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              [
+                {
+                  "batch_id": "BATCH-COAT-DEMO",
+                  "sku_id": "SKU-COAT-DEMO",
+                  "state": "inventory_frozen",
+                  "version": 1
+                }
+              ]
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "看一下这批大衣现在能否用于投放"
+            ]
+          ]
+        },
+        "kind": "context_rebuilt",
+        "sequence": 93,
+        "stage": "拿到工具返回",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "list_alternative_batches"
+        },
+        "kind": "profile_check",
+        "sequence": 94,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "list_alternative_batches"
+        },
+        "kind": "risk_classified",
+        "sequence": 95,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "list_alternative_batches"
+        },
+        "kind": "gateway_check",
+        "sequence": 96,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "row_count": 1,
+          "server": "product_inventory",
+          "tool": "list_alternative_batches"
+        },
+        "kind": "mcp_read",
+        "sequence": 97,
+        "stage": "拿到工具返回",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "load_presale_guidelines"
+        },
+        "kind": "profile_check",
+        "sequence": 98,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "load_presale_guidelines"
+        },
+        "kind": "risk_classified",
+        "sequence": 99,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "load_presale_guidelines"
+        },
+        "kind": "gateway_check",
+        "sequence": 100,
+        "stage": "调工具前",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "guidelines": "预售素材须注明发货条件"
+          },
+          "server": "multimodal_kb",
+          "tool": "load_presale_guidelines"
+        },
+        "kind": "mcp_read",
+        "sequence": 101,
+        "stage": "拿到工具返回",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "allowed_profiles": [
+            "supply_chain"
+          ],
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "sku",
+          "signal": "handover_to_master",
+          "sku_id": "SKU-COAT-DEMO",
+          "state": "inventory_frozen",
+          "target_domain": "supply_chain",
+          "tool": "allocate_stock"
+        },
+        "kind": "handover_to_master",
+        "sequence": 102,
+        "stage": "路由",
+        "trace_id": "inventory_frozen"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "sku_id": "SKU-COAT-DEMO",
+          "source_tool": "allocate_stock",
+          "staff_id": "STAFF-CAMPAIGN",
+          "status": "dispatched",
+          "subtask_id": "supply-chain",
+          "target_domain": "supply_chain",
+          "target_tool_candidates": [
+            "read_sku",
+            "check_inventory",
+            "list_alternative_batches",
+            "allocate_stock"
+          ]
+        },
+        "kind": "master_dispatch",
+        "sequence": 103,
+        "stage": "路由",
+        "trace_id": "inventory_frozen"
+      }
+    ],
+    "persistent_output": [
+      {
+        "detail": {
+          "ignored_overrides": [
+            {
+              "field": "global_redlines",
+              "layer": "公共策略"
+            },
+            {
+              "field": "compliance_rules",
+              "layer": "个人偏好"
+            }
+          ],
+          "layers": [
+            "企业底座",
+            "公共策略",
+            "个人偏好",
+            "当次输入"
+          ],
+          "task_id": "persistent_output",
+          "values": {
+            "compliance_rules": {
+              "forbidden_terms": [
+                "永久保暖"
+              ],
+              "required_label": "成分已标注"
+            },
+            "global_redlines": [
+              "成分以商品本体为准",
+              "高风险写入须由独立主管审批"
+            ],
+            "material_count": 3,
+            "objective": "制作大衣投放素材",
+            "ontology_facts": [
+              "composition"
+            ],
+            "recent_turns": 2,
+            "tone": "简短"
+          },
+          "version": "task_config_v1"
+        },
+        "kind": "task_config_snapshot",
+        "sequence": 154,
+        "stage": "进入",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "sku",
+          "target_id": "SKU-COAT-DEMO"
+        },
+        "kind": "entity_linked",
+        "sequence": 155,
+        "stage": "路由",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "subtask_id": "content",
+          "target_domain": "content"
+        },
+        "kind": "master_dispatch",
+        "sequence": 156,
+        "stage": "路由",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "entity": "sku",
+          "profile": "content",
+          "state": "content_pending",
+          "tools": [
+            "read_sku",
+            "list_material_history",
+            "save_canvas",
+            "read_canvas"
+          ]
+        },
+        "kind": "atomic_tools_routed",
+        "sequence": 157,
+        "stage": "路由",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "change": "content",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "全链路内容生产",
+                "output": "结构化 JSON",
+                "role": "content"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_sku",
+                  "output_schema": {
+                    "properties": {
+                      "composition": {
+                        "type": "object"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "status",
+                      "composition"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "list_material_history",
+                  "output_schema": {
+                    "items": {
+                      "properties": {
+                        "format": {
+                          "type": "string"
+                        },
+                        "material_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "material_id",
+                        "title",
+                        "format"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      },
+                      "sku_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku_id",
+                      "canvas_id",
+                      "materials"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "save_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "canvas_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "canvas_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_canvas",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "canvas_id": {
+                        "type": "string"
+                      },
+                      "materials": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "canvas_id",
+                      "materials",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "61e037f014f6ab081093ce8accdf2eca77e7e30e7a15a6d31cd9fcdb67eda200",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "制作大衣投放素材",
+                "锁定实体": "SKU-COAT-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              []
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "请准备大衣素材"
+            ]
+          ]
+        },
+        "kind": "context_locked",
+        "sequence": 158,
+        "stage": "调工具前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "content",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "profile_check",
+        "sequence": 159,
+        "stage": "调工具前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_sku"
+        },
+        "kind": "risk_classified",
+        "sequence": 160,
+        "stage": "调工具前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "canvas:read",
+            "canvas:write",
+            "inventory:read",
+            "material:read",
+            "product:read"
+          ],
+          "profile": "content",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "gateway_check",
+        "sequence": 161,
+        "stage": "调工具前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "composition": {
+              "羊毛": 30,
+              "聚酯纤维": 70
+            },
+            "name": "秋冬合成大衣",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "on_sale"
+          },
+          "server": "product_inventory",
+          "tool": "read_sku"
+        },
+        "kind": "mcp_read",
+        "sequence": 162,
+        "stage": "拿到工具返回",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "fingerprint": "d52f1c133b99eb1ca6205bc3dff9ffd2b19b2a13b8ad9fcd76a333b1e0bfda50",
+          "item_index": 1,
+          "targeted_issues": []
+        },
+        "kind": "agent_loop_output",
+        "sequence": 163,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "fingerprint": "e237d7f162cb4ac62955fcc9e2503dbe2b80e99ada873b6525dffcf48ef323d2",
+          "item_index": 2,
+          "targeted_issues": []
+        },
+        "kind": "agent_loop_output",
+        "sequence": 164,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "fingerprint": "13dc59bb7d29b6730fe644b20ae7dd27288518df239b0d1519e4346ba989174d",
+          "item_index": 3,
+          "targeted_issues": []
+        },
+        "kind": "agent_loop_output",
+        "sequence": 165,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "derived_from": "gray_release_task_eval_v1",
+          "issues": [
+            {
+              "code": "COMPLIANCE_LABEL_MISSING",
+              "field": "compliance_labels",
+              "item_index": 2
+            }
+          ],
+          "material_fingerprint": "6d40d9b1ff6bfa0903a68cb6cbd5fdf89c13b858889641d11b979fe2cab766da",
+          "regeneration_rounds": 0,
+          "rule_version": "eval_evolved_rules_v1"
+        },
+        "kind": "output_intercepted",
+        "sequence": 166,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "fingerprint": "db8a861ffc3ec77c3ca12d654016b7551d245b33fe1e123d9468968c9f418b6a",
+          "item_index": 2,
+          "targeted_issues": [
+            "COMPLIANCE_LABEL_MISSING"
+          ]
+        },
+        "kind": "agent_loop_output",
+        "sequence": 167,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "after_fingerprint": "db8a861ffc3ec77c3ca12d654016b7551d245b33fe1e123d9468968c9f418b6a",
+          "agent_profile": "content",
+          "before_fingerprint": "e237d7f162cb4ac62955fcc9e2503dbe2b80e99ada873b6525dffcf48ef323d2",
+          "item_index": 2
+        },
+        "kind": "agent_loop_regenerated",
+        "sequence": 168,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "derived_from": "gray_release_task_eval_v1",
+          "issues": [
+            {
+              "code": "COMPLIANCE_LABEL_MISSING",
+              "field": "compliance_labels",
+              "item_index": 2
+            }
+          ],
+          "material_fingerprint": "d34b7d670b6fa8f1b164baa3beb899ddae40b2bb001bb004c9b01b7e43de8f45",
+          "regeneration_rounds": 1,
+          "rule_version": "eval_evolved_rules_v1"
+        },
+        "kind": "output_intercepted",
+        "sequence": 169,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "fingerprint": "db8a861ffc3ec77c3ca12d654016b7551d245b33fe1e123d9468968c9f418b6a",
+          "item_index": 2,
+          "targeted_issues": [
+            "COMPLIANCE_LABEL_MISSING"
+          ]
+        },
+        "kind": "agent_loop_output",
+        "sequence": 170,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "after_fingerprint": "db8a861ffc3ec77c3ca12d654016b7551d245b33fe1e123d9468968c9f418b6a",
+          "agent_profile": "content",
+          "before_fingerprint": "db8a861ffc3ec77c3ca12d654016b7551d245b33fe1e123d9468968c9f418b6a",
+          "item_index": 2
+        },
+        "kind": "agent_loop_regenerated",
+        "sequence": 171,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "derived_from": "gray_release_task_eval_v1",
+          "issues": [
+            {
+              "code": "COMPLIANCE_LABEL_MISSING",
+              "field": "compliance_labels",
+              "item_index": 2
+            }
+          ],
+          "material_fingerprint": "d34b7d670b6fa8f1b164baa3beb899ddae40b2bb001bb004c9b01b7e43de8f45",
+          "regeneration_rounds": 2,
+          "rule_version": "eval_evolved_rules_v1"
+        },
+        "kind": "output_intercepted",
+        "sequence": 172,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "derived_from": "gray_release_task_eval_v1",
+          "issues": [
+            {
+              "code": "COMPLIANCE_LABEL_MISSING",
+              "field": "compliance_labels",
+              "item_index": 2
+            }
+          ],
+          "material_fingerprint": "d34b7d670b6fa8f1b164baa3beb899ddae40b2bb001bb004c9b01b7e43de8f45",
+          "regeneration_rounds": 2,
+          "rule_version": "eval_evolved_rules_v1",
+          "staff_id": "STAFF-CAMPAIGN"
+        },
+        "kind": "manual_review",
+        "sequence": 173,
+        "stage": "输出前",
+        "trace_id": "persistent_output"
+      },
+      {
+        "detail": {
+          "reason": "output_not_cleared",
+          "status": "withheld"
+        },
+        "kind": "canvas_withheld",
+        "sequence": 174,
+        "stage": "提交",
+        "trace_id": "persistent_output"
+      }
+    ],
+    "stale_approval": [
+      {
+        "detail": {
+          "ignored_overrides": [
+            {
+              "field": "global_redlines",
+              "layer": "公共策略"
+            },
+            {
+              "field": "compliance_rules",
+              "layer": "个人偏好"
+            }
+          ],
+          "layers": [
+            "企业底座",
+            "公共策略",
+            "个人偏好",
+            "当次输入"
+          ],
+          "task_id": "stale_approval",
+          "values": {
+            "compliance_rules": {
+              "forbidden_terms": [
+                "永久保暖"
+              ],
+              "required_label": "成分已标注"
+            },
+            "global_redlines": [
+              "成分以商品本体为准",
+              "高风险写入须由独立主管审批"
+            ],
+            "objective": "申请测试广告预算调整",
+            "ontology_facts": [
+              "composition"
+            ],
+            "recent_turns": 2,
+            "tone": "简短"
+          },
+          "version": "task_config_v1"
+        },
+        "kind": "task_config_snapshot",
+        "sequence": 111,
+        "stage": "进入",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "batch_id": "BATCH-COAT-DEMO",
+          "entity": "ad_group",
+          "target_id": "AD-GROUP-DEMO"
+        },
+        "kind": "entity_linked",
+        "sequence": 112,
+        "stage": "路由",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "subtask_id": "advertising",
+          "target_domain": "advertising"
+        },
+        "kind": "master_dispatch",
+        "sequence": 113,
+        "stage": "路由",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "entity": "ad_group",
+          "profile": "advertising",
+          "state": "budget_pending",
+          "tools": [
+            "adjust_ad_budget",
+            "read_ad_group",
+            "read_ad_delivery"
+          ]
+        },
+        "kind": "atomic_tools_routed",
+        "sequence": 114,
+        "stage": "路由",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "change": "advertising",
+          "prefix": [
+            [
+              "全局红线",
+              {
+                "合规规则": {
+                  "forbidden_terms": [
+                    "永久保暖"
+                  ],
+                  "required_label": "成分已标注"
+                },
+                "红线": [
+                  "成分以商品本体为准",
+                  "高风险写入须由独立主管审批"
+                ]
+              }
+            ],
+            [
+              "Agent Profile 契约",
+              {
+                "domain": "投放增长与独立站",
+                "output": "结构化 JSON",
+                "role": "advertising"
+              }
+            ],
+            [
+              "原子工具 Schema",
+              [
+                {
+                  "input_schema": {
+                    "properties": {
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "daily_budget"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "adjust_ad_budget",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "status",
+                      "daily_budget",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_ad_group",
+                  "output_schema": {
+                    "properties": {
+                      "assumption": {
+                        "type": "string"
+                      },
+                      "daily_budget": {
+                        "type": "integer"
+                      },
+                      "group_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id",
+                      "status",
+                      "daily_budget",
+                      "assumption"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "input_schema": {
+                    "properties": {
+                      "group_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "group_id"
+                    ],
+                    "type": "object"
+                  },
+                  "name": "read_ad_delivery",
+                  "output_schema": {
+                    "properties": {
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
+            ]
+          ],
+          "prefix_hash": "a8b3ad79ede10925cd54b6e631020d3d9cdc3aa06546183a90c8c0b8f9ae3827",
+          "prefix_rebuild_count": 0,
+          "tail": [
+            [
+              "免压锚点",
+              {
+                "否定约束": [],
+                "批次": "BATCH-COAT-DEMO",
+                "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                "目标": "申请测试广告预算调整",
+                "锁定实体": "AD-GROUP-DEMO"
+              }
+            ],
+            [
+              "条目式摘要",
+              []
+            ],
+            [
+              "Agent 任务笔记",
+              []
+            ],
+            [
+              "叶子 Skill 说明",
+              []
+            ],
+            [
+              "记忆简报",
+              []
+            ],
+            [
+              "事实卡",
+              []
+            ],
+            [
+              "最近 K 轮原文",
+              []
+            ],
+            [
+              "当次输入",
+              "申请调整测试广告组预算"
+            ]
+          ]
+        },
+        "kind": "context_locked",
+        "sequence": 115,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "profile_check",
+        "sequence": 116,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "high_risk",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "risk_classified",
+        "sequence": 117,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 118,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 119,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_snapshot",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 120,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 121,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "profile_check",
+        "sequence": 122,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "check_inventory"
+        },
+        "kind": "risk_classified",
+        "sequence": 123,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "batch_id": "BATCH-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_snapshot",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "gateway_check",
+        "sequence": 124,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "sku_id": "SKU-COAT-DEMO",
+            "state": "inventory_available",
+            "version": 1
+          },
+          "server": "product_inventory",
+          "tool": "check_inventory"
+        },
+        "kind": "mcp_read",
+        "sequence": 125,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "profile_check",
+        "sequence": 126,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_sku"
+        },
+        "kind": "risk_classified",
+        "sequence": 127,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_snapshot",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "gateway_check",
+        "sequence": 128,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "composition": {
+              "羊毛": 30,
+              "聚酯纤维": 70
+            },
+            "name": "秋冬合成大衣",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "on_sale"
+          },
+          "server": "product_inventory",
+          "tool": "read_sku"
+        },
+        "kind": "mcp_read",
+        "sequence": 129,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "approval_facts": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "batch_sku_id": "SKU-COAT-DEMO",
+            "batch_state": "inventory_available",
+            "batch_version": 1,
+            "group_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "group_site": "demo_shop",
+            "group_sku_id": "SKU-COAT-DEMO",
+            "group_status": "active",
+            "sku_site": "demo_shop",
+            "sku_status": "on_sale"
+          },
+          "args": {
+            "daily_budget": 1200,
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "initiator_id": "STAFF-CAMPAIGN",
+          "loop_state": {
+            "config_version": "task_config_v1",
+            "prefix": [
+              [
+                "全局红线",
+                {
+                  "合规规则": {
+                    "forbidden_terms": [
+                      "永久保暖"
+                    ],
+                    "required_label": "成分已标注"
+                  },
+                  "红线": [
+                    "成分以商品本体为准",
+                    "高风险写入须由独立主管审批"
+                  ]
+                }
+              ],
+              [
+                "Agent Profile 契约",
+                {
+                  "domain": "投放增长与独立站",
+                  "output": "结构化 JSON",
+                  "role": "advertising"
+                }
+              ],
+              [
+                "原子工具 Schema",
+                [
+                  {
+                    "input_schema": {
+                      "properties": {
+                        "daily_budget": {
+                          "type": "integer"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "daily_budget"
+                      ],
+                      "type": "object"
+                    },
+                    "name": "adjust_ad_budget",
+                    "output_schema": {
+                      "properties": {
+                        "assumption": {
+                          "type": "string"
+                        },
+                        "daily_budget": {
+                          "type": "integer"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "status",
+                        "daily_budget",
+                        "assumption"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "input_schema": {
+                      "properties": {
+                        "group_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id"
+                      ],
+                      "type": "object"
+                    },
+                    "name": "read_ad_group",
+                    "output_schema": {
+                      "properties": {
+                        "assumption": {
+                          "type": "string"
+                        },
+                        "daily_budget": {
+                          "type": "integer"
+                        },
+                        "group_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "status",
+                        "daily_budget",
+                        "assumption"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "input_schema": {
+                      "properties": {
+                        "group_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id"
+                      ],
+                      "type": "object"
+                    },
+                    "name": "read_ad_delivery",
+                    "output_schema": {
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              ]
+            ],
+            "prefix_hash": "a8b3ad79ede10925cd54b6e631020d3d9cdc3aa06546183a90c8c0b8f9ae3827",
+            "resume_node": "adjust_ad_budget",
+            "tail": [
+              [
+                "免压锚点",
+                {
+                  "否定约束": [],
+                  "批次": "BATCH-COAT-DEMO",
+                  "演示假设": "所有预算金额与素材套数均为合成演示假设",
+                  "目标": "申请测试广告预算调整",
+                  "锁定实体": "AD-GROUP-DEMO"
+                }
+              ],
+              [
+                "条目式摘要",
+                []
+              ],
+              [
+                "Agent 任务笔记",
+                []
+              ],
+              [
+                "叶子 Skill 说明",
+                []
+              ],
+              [
+                "记忆简报",
+                []
+              ],
+              [
+                "事实卡",
+                []
+              ],
+              [
+                "最近 K 轮原文",
+                []
+              ],
+              [
+                "当次输入",
+                "申请调整测试广告组预算"
+              ]
+            ]
+          },
+          "thread_id": "stale_approval:advertising:stale_approval-adjust-budget",
+          "tool": "adjust_ad_budget"
+        },
+        "kind": "approval_suspended",
+        "sequence": 130,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 131,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 132,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 133,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 134,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "change": "inventory_frozen",
+          "entity": "batch",
+          "version": 2
+        },
+        "kind": "external_state_changed",
+        "sequence": 135,
+        "stage": "提交",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "approver_id": "STAFF-SUPERVISOR",
+          "decision": "approved",
+          "reason": null,
+          "thread_id": "stale_approval:advertising:stale_approval-adjust-budget"
+        },
+        "kind": "approval_decision",
+        "sequence": 136,
+        "stage": "提交",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 137,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 138,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_resume",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 139,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 140,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "profile_check",
+        "sequence": 141,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "check_inventory"
+        },
+        "kind": "risk_classified",
+        "sequence": 142,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "batch_id": "BATCH-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_resume",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "check_inventory"
+        },
+        "kind": "gateway_check",
+        "sequence": 143,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "sku_id": "SKU-COAT-DEMO",
+            "state": "inventory_frozen",
+            "version": 2
+          },
+          "server": "product_inventory",
+          "tool": "check_inventory"
+        },
+        "kind": "mcp_read",
+        "sequence": 144,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "profile_check",
+        "sequence": 145,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_sku"
+        },
+        "kind": "risk_classified",
+        "sequence": 146,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "sku_id": "SKU-COAT-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "approval_resume",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_sku"
+        },
+        "kind": "gateway_check",
+        "sequence": 147,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "composition": {
+              "羊毛": 30,
+              "聚酯纤维": 70
+            },
+            "name": "秋冬合成大衣",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "on_sale"
+          },
+          "server": "product_inventory",
+          "tool": "read_sku"
+        },
+        "kind": "mcp_read",
+        "sequence": 148,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "before": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "batch_sku_id": "SKU-COAT-DEMO",
+            "batch_state": "inventory_available",
+            "batch_version": 1,
+            "group_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "group_site": "demo_shop",
+            "group_sku_id": "SKU-COAT-DEMO",
+            "group_status": "active",
+            "sku_site": "demo_shop",
+            "sku_status": "on_sale"
+          },
+          "changed_fields": [
+            "batch_state",
+            "batch_version"
+          ],
+          "invalid_conditions": [
+            "batch_unavailable"
+          ],
+          "latest": {
+            "batch_id": "BATCH-COAT-DEMO",
+            "batch_sku_id": "SKU-COAT-DEMO",
+            "batch_state": "inventory_frozen",
+            "batch_version": 2,
+            "group_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "group_site": "demo_shop",
+            "group_sku_id": "SKU-COAT-DEMO",
+            "group_status": "active",
+            "sku_site": "demo_shop",
+            "sku_status": "on_sale"
+          },
+          "status": "reassess",
+          "thread_id": "stale_approval:advertising:stale_approval-adjust-budget"
+        },
+        "kind": "approval_resume_check",
+        "sequence": 149,
+        "stage": "提交",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "decision": "allow",
+          "profile": "advertising",
+          "reason": null,
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "profile_check",
+        "sequence": 150,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "level": "read_draft",
+          "tool": "read_ad_group"
+        },
+        "kind": "risk_classified",
+        "sequence": 151,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "args": {
+            "group_id": "AD-GROUP-DEMO"
+          },
+          "checks": {
+            "obo_present": true,
+            "scope_intersection": true,
+            "scoped_key": true,
+            "whitelisted": true
+          },
+          "decision": "allow",
+          "effective_permissions": [
+            "ads:read",
+            "ads:write",
+            "inventory:read",
+            "product:read"
+          ],
+          "profile": "advertising",
+          "purpose": "agent_call",
+          "reason": null,
+          "site": "demo_shop",
+          "staff_id": "STAFF-CAMPAIGN",
+          "tool": "read_ad_group"
+        },
+        "kind": "gateway_check",
+        "sequence": 152,
+        "stage": "调工具前",
+        "trace_id": "stale_approval"
+      },
+      {
+        "detail": {
+          "obo_staff_id": "STAFF-CAMPAIGN",
+          "result": {
+            "assumption": "所有预算金额与素材套数均为合成演示假设",
+            "batch_id": "BATCH-COAT-DEMO",
+            "daily_budget": 500,
+            "group_id": "AD-GROUP-DEMO",
+            "site": "demo_shop",
+            "sku_id": "SKU-COAT-DEMO",
+            "status": "active"
+          },
+          "server": "external_platform",
+          "tool": "read_ad_group"
+        },
+        "kind": "mcp_read",
+        "sequence": 153,
+        "stage": "拿到工具返回",
+        "trace_id": "stale_approval"
+      }
+    ]
+  }
+}
