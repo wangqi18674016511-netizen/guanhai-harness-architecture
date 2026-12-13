@@ -14,7 +14,7 @@ make serve
 
 也可以直接运行 `python3 -m src.run_demo` 和 `python3 -m unittest discover -s tests -p "test_*.py" -v`。运行 Demo 会输出中文走读，并生成 [results/report.json](results/report.json)。
 
-启动 `make serve` 后，访问 [本地交互式看板](http://localhost:8765/web/)。也可以直接打开 [web/index.html](web/index.html)，通过页面选择 `results/report.json` 回放真实 Trace，再选择 `data/synthetic_fixtures.json` 启用沙盒和能力图谱。
+启动 `make serve` 后，访问 [本地可交互架构运转演示动画](http://localhost:8765/web/)（含 4 套一键剧本、SVG 动态飞线与「试试改条件」即时分支切换、16 工具灯阵、前缀/尾部缓存堆栈、⑥ 局部重生成传送带，以及底部可展开的真实 Trace 单步对账抽屉）。也可以直接打开 [web/index.html](web/index.html) 观看内置演示动画，或手动选择本地 JSON 对账。
 
 ## 场景
 

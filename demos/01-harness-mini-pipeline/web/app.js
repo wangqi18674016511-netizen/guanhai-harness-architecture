@@ -2,1708 +2,2020 @@
 
 (() => {
   const byId = (id) => document.getElementById(id);
-  const assumptions = "所有预算金额与素材套数均为合成演示假设";
-  const clone = (value) => JSON.parse(JSON.stringify(value));
-  const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const ASSUMPTION = "所有预算金额与素材套数均为合成演示假设";
+  const isRecord = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
 
-  function canonical(value) {
-    if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-    if (isRecord(value)) {
-      return "{" + Object.keys(value).sort().map((key) =>
-        JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  function el(tag, cls = "", ...children) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    for (const child of children) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(typeof child === "string" ? document.createTextNode(child) : child);
     }
-    return JSON.stringify(value);
+    return node;
   }
 
-  // Fallback SHA-256 when SubtleCrypto is unavailable on file protocol opens.
-  function sha256Fallback(input) {
-    const seeds = [];
-    for (let n = 2; seeds.length < 64; n += 1) {
-      if (seeds.every((prime) => n % prime !== 0)) seeds.push(n);
-    }
-    const fraction = (value) => ((value % 1) * 2 ** 32) >>> 0;
-    const hash = seeds.slice(0, 8).map((prime) => fraction(Math.sqrt(prime)));
-    const constants = seeds.map((prime) => fraction(Math.cbrt(prime)));
-    const rotate = (word, bits) => (word >>> bits) | (word << (32 - bits));
-    const data = new Uint8Array(Math.ceil((input.length + 9) / 64) * 64);
-    data.set(input);
-    data[input.length] = 0x80;
-    const block = new DataView(data.buffer);
-    block.setUint32(data.length - 8, Math.floor(input.length / 2 ** 29));
-    block.setUint32(data.length - 4, input.length * 8);
-    const words = new Uint32Array(64);
-    for (let offset = 0; offset < data.length; offset += 64) {
-      for (let i = 0; i < 16; i += 1) words[i] = block.getUint32(offset + i * 4);
-      for (let i = 16; i < 64; i += 1) {
-        const x = words[i - 15], y = words[i - 2];
-        const s0 = rotate(x, 7) ^ rotate(x, 18) ^ (x >>> 3);
-        const s1 = rotate(y, 17) ^ rotate(y, 19) ^ (y >>> 10);
-        words[i] = words[i - 16] + s0 + words[i - 7] + s1;
-      }
-      let [a, b, c, d, e, f, g, h] = hash;
-      for (let i = 0; i < 64; i += 1) {
-        const s1 = rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25);
-        const s0 = rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22);
-        const t1 = h + s1 + ((e & f) ^ (~e & g)) + constants[i] + words[i];
-        const t2 = s0 + ((a & b) ^ (a & c) ^ (b & c));
-        [a, b, c, d, e, f, g, h] = [(t1 + t2) | 0, a, b, c, (d + t1) | 0, e, f, g];
-      }
-      [a, b, c, d, e, f, g, h].forEach((value, i) => { hash[i] = (hash[i] + value) >>> 0; });
-    }
-    return hash.map((word) => word.toString(16).padStart(8, "0")).join("");
+  function btn(label, cls = "") {
+    const node = el("button", cls, label);
+    node.type = "button";
+    return node;
   }
 
-  const utf8 = new TextEncoder();
-  async function fingerprint(value) {
-    const bytes = utf8.encode(canonical(value));
-    if (!globalThis.crypto?.subtle) return sha256Fallback(bytes);
-    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  function makeBadge(tone, text) {
+    return el("span", "badge " + tone, el("i"), text);
   }
 
-  const actionInfo = {
-    content: {profile: "content", entity: "sku", state: "content_pending", tool: "save_canvas"},
-    stock: {profile: "content", entity: "sku", state: "inventory_pending", tool: "check_inventory"},
-    budget: {profile: "advertising", entity: "ad_group", state: "budget_pending", tool: "adjust_ad_budget"},
-  };
-
-  function merge(values, updates) {
-    for (const [name, value] of Object.entries(updates)) {
-      if (isRecord(value) && isRecord(values[name])) merge(values[name], value);
-      else values[name] = clone(value);
-    }
-  }
-
-  function snapshot(config, request) {
-    const locked = new Set(["global_redlines", "compliance_rules", ...config.locked_fields]);
-    const values = clone(config.enterprise);
-    [config.public, config.personal, request].forEach((layer) => {
-      merge(values, Object.fromEntries(Object.entries(layer).filter(([key]) =>
-        config.overridable_fields.includes(key) && !locked.has(key))));
-    });
-    return {version: config.version, values};
-  }
-
-  const matchesRoute = (tool, entity, state, profile) => tool.target_entities.includes(entity)
-    && tool.precondition_states.includes(state) && tool.allowed_profiles.includes(profile);
-
-  function route(tools, entity, state, profile, grants) {
-    return tools.filter((tool) => matchesRoute(tool, entity, state, profile)
-      && (tool.risk_level === "read_draft" || grants.has(tool.permission))).slice(0, 4);
-  }
-
-  function expand(tools, mounted, producer, previous, current, entity, profile, domain) {
-    if (previous === current || !mounted.includes(producer)
-      || !producer.output_states.includes(current) || !producer.target_entities.includes(entity)) {
-      return {mounted, added: [], handovers: []};
-    }
-    const eligible = [], handovers = new Map(), seen = new Set();
-    const frontier = [[current, 1]];
-    for (const [state, hop] of frontier) {
-      if (seen.has(state)) continue;
-      seen.add(state);
-      for (const tool of tools) {
-        if (!tool.precondition_states.includes(state) || !tool.target_entities.includes(entity)) continue;
-        const foreignWrite = tool.domain !== domain && tool.risk_level !== "read_draft";
-        const matches = matchesRoute(tool, entity, current, profile) && !foreignWrite;
-        if (matches && !mounted.includes(tool) && !eligible.includes(tool)) eligible.push(tool);
-        else if (tool.precondition_states.includes(current) && foreignWrite) handovers.set(tool.name, tool);
-        if (hop === 1 && matches) frontier.push(...tool.output_states.map((output) => [output, hop + 1]));
-      }
-    }
-    const retained = mounted.filter((tool) => matchesRoute(tool, entity, current, profile)
-      && (tool.domain === domain || tool.risk_level === "read_draft"));
-    const added = eligible.slice(0, Math.max(1, 4 - retained.length));
-    return {
-      mounted: added.length ? retained.slice(0, 4 - added.length).concat(added) : mounted,
-      added,
-      handovers: [...handovers.values()],
-    };
-  }
-
-  const stageNames = [
-    "Profile 前置检查", "风险分级", "Approval Gate 审批", "恢复前强校",
-    "目标动作网关交集", "幂等执行", "回读核对",
+  const DEFAULT_TOOLS = [
+    {server: "product_inventory", name: "read_sku", domain: "content", risk: "read_draft", label: "读商品主数据"},
+    {server: "product_inventory", name: "check_inventory", domain: "supply_chain", risk: "read_draft", label: "核查批次库存"},
+    {server: "product_inventory", name: "list_alternative_batches", domain: "content", risk: "read_draft", label: "查替代可用批次"},
+    {server: "product_inventory", name: "allocate_stock", domain: "supply_chain", risk: "high_risk", label: "跨仓调拨库存"},
+    {server: "multimodal_kb", name: "list_material_history", domain: "content", risk: "read_draft", label: "查历史素材明细"},
+    {server: "multimodal_kb", name: "load_presale_guidelines", domain: "content", risk: "read_draft", label: "加载预售合规规范"},
+    {server: "multimodal_kb", name: "read_material_spec", domain: "content", risk: "read_draft", label: "读素材尺寸规格"},
+    {server: "multimodal_kb", name: "inspect_material_format", domain: "content", risk: "read_draft", label: "校验素材文件格式"},
+    {server: "customer_canvas", name: "save_canvas", domain: "content", risk: "reversible_write", label: "保存投放画布"},
+    {server: "customer_canvas", name: "read_canvas", domain: "content", risk: "read_draft", label: "读取画布回执"},
+    {server: "customer_canvas", name: "read_buyer_profile", domain: "content", risk: "read_draft", label: "读目标买家画像"},
+    {server: "customer_canvas", name: "read_canvas_template", domain: "content", risk: "read_draft", label: "读画布版式模板"},
+    {server: "external_platform", name: "adjust_ad_budget", domain: "advertising", risk: "high_risk", label: "调整广告组日预算"},
+    {server: "external_platform", name: "read_ad_group", domain: "advertising", risk: "read_draft", label: "读广告组状态"},
+    {server: "external_platform", name: "read_ad_delivery", domain: "advertising", risk: "read_draft", label: "读实时投放消耗"},
+    {server: "external_platform", name: "read_platform_policy", domain: "advertising", risk: "read_draft", label: "读平台审核规则"},
   ];
-  const railShortNames = [
-    "Profile 早拦", "风险分级", "主管审批", "恢复强校", "网关交集", "幂等写入", "平台回读",
-  ];
-  const statusText = {
-    success: "通过", info: "已执行", warning: "待处理", danger: "已拦截", neutral: "未进入",
+
+  const SERVER_CN = {
+    product_inventory: "商品与库存主数据",
+    multimodal_kb: "多模态智库与素材",
+    customer_canvas: "客户画像与画布资产",
+    external_platform: "外部平台执行",
   };
-  const riskNames = {
-    read_draft: "只读与草稿", reversible_write: "可回滚写操作", high_risk: "高风险写操作",
+
+  const DOMAIN_CN = {
+    content: "内容域",
+    advertising: "投放域",
+    supply_chain: "供应链域",
   };
-  const riskTones = {
-    read_draft: "neutral", reversible_write: "info", high_risk: "warning",
+
+  const RISK_CN = {
+    read_draft: "只读与草稿",
+    reversible_write: "可回滚写操作",
+    high_risk: "高风险写操作",
   };
-  const enumLabels = {
+
+  const RISK_TONE = {
+    read_draft: "neutral",
+    reversible_write: "info",
+    high_risk: "warning",
+  };
+
+  const ENUM_CN = {
     sku: "商品 SKU", ad_group: "广告组", buyer: "买家", material: "素材资产", material_asset: "素材资产", canvas: "画布",
     content_pending: "待生成素材", inventory_pending: "待核查库存", inventory_available: "库存正常在售",
     inventory_frozen: "库存已冻结", stock_allocated: "已完成调拨", budget_pending: "待调整预算",
     budget_adjusted: "预算已调整", sku_loaded: "商品主数据已读", material_history_loaded: "历史素材已读",
-    alternative_batches_listed: "替代批次已查", alternative_batches_found: "替代批次已查",
-    presale_guidelines_loaded: "预售规范已加载",
-    material_spec_loaded: "素材规格已读", material_format_checked: "素材格式已检", format_checked: "格式已校验",
+    alternative_batches_found: "替代批次已查", presale_guidelines_loaded: "预售规范已加载",
+    material_spec_loaded: "素材规格已读", format_checked: "格式已校验",
     canvas_saved: "画布已保存", canvas_loaded: "画布已读取", buyer_profile_loaded: "买家画像已读",
-    buyer_linked: "买家已关联", template_pending: "待加载画布模板", platform_policy_pending: "待核查平台规则",
+    buyer_linked: "买家已关联", template_pending: "待加载模板", platform_policy_pending: "待查平台规则",
     canvas_template_loaded: "画布模板已读", ad_group_loaded: "广告组已读",
     ad_delivery_loaded: "投放数据已读", platform_policy_loaded: "平台规则已读",
     content: "内容域", advertising: "投放域", supply_chain: "供应链域",
     on_sale: "在售", active: "投放中", approved: "已批准", denied: "已拒绝", rejected: "已驳回",
     reassess: "阻断重评", validated: "强校通过", allow: "放行", deny: "拦截",
-    downgrade: "降级草稿 (downgrade)", dispatch: "跨岗转派 (dispatch)", escalate: "升级审批 (escalate)",
-    clarify: "反问澄清 (clarify)", terminate: "终止调用 (terminate)",
-    handover_to_master: "交主控转派 (handover_to_master)",
-    batch_unavailable: "批次不可用（已冻结）", sku_not_on_sale: "商品非在售",
-    ad_group_inactive: "广告组未启用",
-  };
-  const actorNames = {
-    "STAFF-CAMPAIGN": "投放员工（全读写）",
-    "STAFF-CONTENT": "内容员工（无调预算权）",
-    "STAFF-ASSISTANT": "只读助理（无写权与素材库权）",
-    "STAFF-OTHER-SITE": "异站员工（OBO 站点隔离）",
+    downgrade: "降级草稿", dispatch: "跨岗转派", escalate: "升级审批",
+    clarify: "反问澄清", terminate: "终止调用", handover_to_master: "交主控转派",
+    batch_unavailable: "批次已冻结不可用",
   };
 
-  function employeeGrants(fixtures, staff, field = "permissions") {
-    return new Set((fixtures.employees[staff]?.roles || [])
-      .flatMap((role) => fixtures.obo_roles[role]?.[field] || []));
-  }
+  const PASSIVE_EDGES = [
+    ["prompt", "router"],
+    ["router", "neo4j"],
+    ["neo4j", "prefix"],
+    ["prompt", "tail"],
+    ["prefix", "gate-profile"],
+    ["gate-profile", "loop"],
+    ["loop", "gate-approval"],
+    ["gate-approval", "gate-precheck"],
+    ["gate-precheck", "gate-gateway"],
+    ["loop", "gate-gateway"],
+    ["gate-profile", "boundary"],
+    ["gate-gateway", "mcp"],
+    ["mcp", "handle"],
+    ["handle", "tail"],
+    ["loop", "rule-engine"],
+    ["rule-engine", "output"],
+    ["mcp", "output"],
+    ["output", "eventlog"],
+  ];
 
-  function profileReason(tool, profileId, profile, grants) {
-    if (!tool.allowed_profiles.includes(profileId)) {
-      return profileId !== tool.domain ? "other_domain" : "profile_role_forbidden";
+  const ALL_NODES = [
+    "prompt", "router", "neo4j", "prefix", "tail",
+    "gate-profile", "loop", "gate-approval", "gate-precheck", "gate-gateway", "boundary",
+    "mcp", "handle", "rule-engine", "output", "eventlog",
+  ];
+
+  const TRACE_NAMES = {
+    composite: "跨岗复合请求",
+    inventory_frozen: "库存冻结扩展",
+    assistant_blocked: "助理前置早拦",
+    stale_approval: "恢复前提变更",
+    persistent_output: "输出降级草稿",
+  };
+
+  const SPEEDS = [1, 1.5, 0.75];
+
+  const state = {
+    report: null,
+    fixtures: null,
+    sources: {report: null, fixtures: null},
+    loadErrors: {},
+    playbook: "content_flow",
+    whatif: {
+      negative: true,
+      ruleMode: "repair",
+      approvalMode: "self_then_sup",
+      staleBatch: false,
+      retryWrite: true,
+      crossSite: false,
+      stockFrozen: true,
+      guardCase: "assistant_budget",
+    },
+    frames: [],
+    frameIndex: 0,
+    playing: true,
+    speedIdx: 0,
+    rafId: 0,
+    holdTimer: 0,
+    trace: "composite",
+    phase: "",
+    replayIdx: 0,
+  };
+
+  function allToolsList() {
+    if (!state.fixtures?.servers) return DEFAULT_TOOLS;
+    const list = [];
+    for (const [server, tools] of Object.entries(state.fixtures.servers)) {
+      for (const tool of tools) {
+        const fallback = DEFAULT_TOOLS.find((item) => item.name === tool.name);
+        list.push({
+          server,
+          name: tool.name,
+          domain: tool.domain,
+          risk: tool.risk_level,
+          label: fallback?.label || tool.name,
+        });
+      }
     }
-    if (tool.risk_level !== "read_draft" && (!profile.scope.includes(tool.permission)
-        || !grants.has(tool.permission))) return "profile_missing_write";
-    return null;
+    return list;
   }
 
-  function permissionGateway(tool, fixtures, identity, site) {
-    const {profileId, profile, staff, key, grants} = identity;
-    const employee = fixtures.employees[staff];
-    const effective = profile.scope.filter((permission) => grants.has(permission)).sort();
-    const checks = {
-      scoped_key: key === fixtures.agent_profiles[profileId].scoped_key,
-      whitelisted: profile.whitelist.includes(tool.name),
-      obo_present: Boolean(employee),
-      scope_intersection: effective.includes(tool.permission),
-    };
-    const reason = Object.entries(checks).find(([, passed]) => !passed);
+  function makeBaseVisualState(overrides = {}) {
     return {
-      tool: tool.name, staff_id: staff, site, checks, effective_permissions: effective,
-      reason: reason ? "gateway_" + reason[0] : (!employee.sites.includes(site) ? "gateway_obo_site" : null),
-    };
-  }
-
-  async function historyReference(demo, tool) {
-    const template = demo.history_template;
-    const rows = Array.from({length: template.row_count}, (_, index) => {
-      const number = String(index + 1).padStart(3, "0");
-      return {
-        material_id: "HIST-DEMO-" + number, title: template.title + " " + number,
-        format: template.formats[index % template.formats.length], sku_id: demo.sku_id,
-      };
-    });
-    if (utf8.encode(canonical(rows)).length <= 1024) return rows;
-    return {summary: {row_count: rows.length}, schema: tool.output_schema, sample: rows.slice(0, 2),
-      handle: "material:" + await fingerprint(rows)};
-  }
-
-  function inspectMaterials(materials, count, sku, compliance, rules, negatives) {
-    const issues = [];
-    const issue = (index, code, field) => issues.push({code, item_index: index, field});
-    const types = {
-      string: (value) => typeof value === "string",
-      object: isRecord,
-      string_array: (value) => Array.isArray(value) && value.every((item) => typeof item === "string"),
-    };
-    for (let index = materials.length + 1; index <= count; index += 1) issue(index, "MATERIAL_MISSING", "materials");
-    for (const [position, item] of materials.entries()) {
-      const index = position + 1;
-      if (index > count) { issue(index, "MATERIAL_EXCESS", "materials"); continue; }
-      if (!isRecord(item)) { issue(index, "OUTPUT_SCHEMA_INVALID", "material"); continue; }
-      for (const [field, value] of Object.entries(item)) {
-        const valid = types[rules.field_types[field]];
-        if (!valid || !valid(value)) issue(index, "OUTPUT_SCHEMA_INVALID", field);
-      }
-      for (const field of rules.required_fields) {
-        const value = item[field];
-        if (value == null || value === "" || (isRecord(value) && !Object.keys(value).length)) {
-          issue(index, "REQUIRED_FIELD_MISSING", field);
-        }
-      }
-      for (const field of ["sku_id", "composition"]) {
-        if (field in item && canonical(item[field]) !== canonical(sku[field])) {
-          issue(index, "ONTOLOGY_FACT_MISMATCH", field);
-        }
-      }
-      for (const field of ["title", "copy"]) {
-        const value = item[field];
-        if (typeof value === "string" && [...compliance.forbidden_terms, ...negatives]
-          .some((term) => value.toLowerCase().includes(term.toLowerCase()))) issue(index, "FORBIDDEN_TERM", field);
-      }
-      if (!Array.isArray(item.compliance_labels) || !item.compliance_labels.includes(compliance.required_label)) {
-        issue(index, "COMPLIANCE_LABEL_MISSING", "compliance_labels");
-      }
-    }
-    return issues;
-  }
-
-  async function runRules(config, rules, sku, mode, negatives) {
-    const {material_count: count, compliance_rules: compliance, tone} = config;
-    function generate(index, repairing = false) {
-      const item = {
-        title: "秋冬合成大衣 · 素材 " + index + (repairing ? " · 修订" : ""),
-        copy: tone + "呈现外套版型与面料", sku_id: sku.sku_id, composition: clone(sku.composition),
-      };
-      if (index !== 2 || mode === "clean" || (repairing && mode !== "persistent")) {
-        item.compliance_labels = [compliance.required_label];
-      }
-      return item;
-    }
-    const initial = Array.from({length: count}, (_, index) => generate(index + 1));
-    const materials = initial.slice();
-    const regenerated = [], interception = [];
-    let rounds = 0;
-    let issues = inspectMaterials(materials, count, sku, compliance, rules, negatives);
-    while (issues.length) {
-      interception.push(issues);
-      if (rounds >= rules.max_regenerations) break;
-      const indices = [...new Set(issues.map((issue) => issue.item_index))].sort((a, b) => a - b);
-      if (materials.length > count) materials.length = count;
-      indices.filter((index) => index <= count).forEach((index) => {
-        materials[index - 1] = generate(index, true);
-        regenerated.push(index);
-      });
-      rounds += 1;
-      issues = inspectMaterials(materials, count, sku, compliance, rules, negatives);
-    }
-    const items = await Promise.all(materials.map(async (material, index) => ({
-      item: index + 1,
-      material,
-      retained: material === initial[index],
-      regenerationCount: regenerated.filter((item) => item === index + 1).length,
-      initialHash: await fingerprint(initial[index]),
-      currentHash: await fingerprint(material),
-      issues: interception.flat().filter((issue) => issue.item_index === index + 1)
-        .filter((issue, position, all) => all.findIndex((other) => other.code === issue.code) === position),
-      remaining: issues.filter((issue) => issue.item_index === index + 1),
-    })));
-    return {status: issues.length ? "downgraded_draft" : "cleared", items, rounds, materials,
-      version: rules.version, source: rules.derived_from, limit: rules.max_regenerations};
-  }
-
-  function buildVerdict(result, input, demo) {
-    const actor = actorNames[input.staff] || input.staff;
-    const promptMap = {
-      content: "“帮我给秋冬合成大衣出 " + demo.requested_material_count + " 套投放素材”"
-        + (input.negative ? " ➔ 追问：“" + demo.negative_constraint + "”" : ""),
-      stock: "“查一下这批秋冬合成大衣现在的库存能不能直接投？”",
-      budget: "“把测试广告组日预算从 500 调到 " + demo.desired_daily_budget + "（合成演示假设）”",
-    };
-    const promptText = promptMap[input.action];
-
-    if (result.boundary?.reason === "gateway_obo_site") {
-      return {
-        tone: "danger", badgeLabel: "权限网关硬拦截", actor, promptText,
-        headline: "跨站点请求已被权限网关确定性拦截（OBO 站点隔离）",
-        explain: "发起人虽然具备业务角色，但所属站点为 demo_other_shop，与目标商品/广告组站点 demo_shop 交集为空，外部调用未放行。",
-      };
-    }
-    if (input.action === "content") {
-      if (result.boundary?.reason === "gateway_scope_intersection") {
-        return {
-          tone: "danger", badgeLabel: "网关交集拦截", actor, promptText,
-          headline: "前置读取素材智库被权限网关拦截（缺少 material:read）",
-          explain: "只读助理不具备多模态素材智库读取权限，Agent 作用域 ∩ 员工 OBO 交集校验未通过，生成流程安全终止。",
-        };
-      }
-      if (result.output?.status === "downgraded_draft") {
-        return {
-          tone: "warning", badgeLabel: "超上限降级人工草稿", actor, promptText,
-          headline: "⑥ 输出拦截连续 " + result.output.rounds + " 轮未修复，已自动降级为带问题标注的草稿",
-          explain: "第 2 套素材持续缺失合规标签达到重生成上限，系统停止死循环打回，拦截画布正式写入并转交人工处理。",
-        };
-      }
-      if (result.output?.rounds > 0) {
-        return {
-          tone: "success", badgeLabel: "局部修复并交付画布", actor, promptText,
-          headline: "⑥ 精准拦截第 2 套漏标签并局部重做，第 1、3 套原样保留，前缀 0 次重建",
-          explain: (input.negative ? "中途追加否定约束仅写入尾部免压锚点，未打穿前缀缓存；" : "")
-            + "修复通过后经网关写入画布并完成回读核对。",
-        };
-      }
-      return {
-        tone: "success", badgeLabel: "一次通过并交付画布", actor, promptText,
-        headline: "3 套素材一次通过 ⑥ 独立规则检验，已写入画布并回读一致",
-        explain: "能力图谱锁入 4 个内容域原子工具，32 行历史素材自动转句柄分页，前缀缓存保持 0 次重建。",
-      };
-    }
-    if (input.action === "stock") {
-      if (result.stockState === "inventory_frozen") {
-        return {
-          tone: "warning", badgeLabel: "沿边补挂 + 跨域转派", actor, promptText,
-          headline: "查出「库存已冻结」：本域自动补挂 2 个只读工具（重建前缀 1 次），供应链调拨交主控转派",
-          explain: "沿「产出物 → 前置状态」走 1~2 跳：内容域权限内的替代批次与预售规范自动补挂，跨域写工具 allocate_stock 严禁直接挂给内容域。",
-        };
-      }
-      return {
-        tone: "success", badgeLabel: "库存正常 · 缓存复用", actor, promptText,
-        headline: "库存状态正常在售，无需扩展工具，原前缀缓存继续复用（重建 0 次）",
-        explain: "读操作同样穿过权限网关完成 scoped Key、白名单与员工 OBO 校验。",
-      };
-    }
-    // budget action
-    if (result.boundary?.reason === "profile_missing_write") {
-      return {
-        tone: "warning", badgeLabel: "Profile 第一关早拦", actor, promptText,
-        headline: "无预算写权限：在调工具前直接拦下并转为预算草稿单，0 次打扰主管审批",
-        explain: "Profile 前置检查发现该身份缺少 ads:write，当场交由边界 Agent 降级为 budget_draft，不浪费后续审批流。",
-      };
-    }
-    if (input.approval === "self") {
-      return {
-        tone: "danger", badgeLabel: "拒绝发起人自审", actor, promptText,
-        headline: "高危资金操作触发 Approval Gate：本人自审被硬性拒绝，外部预算未改动",
-        explain: "高风险写操作必须由具备审批角色且同站点的独立主管批准，防止自审退化为无效确认。",
-      };
-    }
-    if (input.approval === "rejected") {
-      return {
-        tone: "danger", badgeLabel: "主管已驳回", actor, promptText,
-        headline: "投放主管驳回预算调整，边界 Agent 已终止本次调用，预算维持 " + result.oldBudget,
-        explain: "审批驳回后不会进入恢复强校与外部网关写调用。",
-      };
-    }
-    if (input.stale) {
-      return {
-        tone: "danger", badgeLabel: "恢复前强校阻断", actor, promptText,
-        headline: "主管虽已批准，但恢复前强校抓出「挂起期间批次冻结升版」，阻断执行（reassess）",
-        explain: "跨时差审批唤醒前必须重验商品在售、批次版本与广告组状态；前提已变当场停手，平台预算保持 " + result.oldBudget + " 未误改。",
-      };
-    }
-    return {
-      tone: "success", badgeLabel: "主管批准 · 幂等闭环", actor, promptText,
-      headline: "主管批准 ➔ 恢复强校通过 ➔ 网关交集放行 ➔ 预算 " + result.oldBudget + " → " + result.finalValue + " 回读一致",
-      explain: input.retry
-        ? "已模拟网络超时重试：同一幂等键命中已有账本回执，实际仅向外部平台写入 1 次，杜绝重复扣改。"
-        : "写操作携带唯一幂等键执行，并在拿到回执后立即经网关回读平台实际值确认生效。",
-    };
-  }
-
-  async function simulate(fixtures, input) {
-    const {demo, ontology, output_rules: rules} = fixtures;
-    const action = actionInfo[input.action];
-    const profileId = action.profile;
-    const profile = fixtures.agent_profiles[profileId];
-    const grants = employeeGrants(fixtures, input.staff);
-    const identity = {profileId, profile, grants, staff: input.staff, key: profile.scoped_key};
-    const tools = Object.values(fixtures.servers).flat();
-    const allTools = new Map(tools.map((tool) => [tool.name, tool]));
-    const mainTool = allTools.get(action.tool);
-    const group = ontology.ad_groups[demo.group_id];
-    const sku = ontology.products[demo.sku_id];
-    const batch = ontology.batches[demo.batch_id];
-    const oldBudget = group.daily_budget;
-    const newBudget = demo.desired_daily_budget;
-    const objective = {
-      content: "制作大衣投放素材", stock: "查验大衣库存并定位可用素材方案", budget: "申请测试广告预算调整",
-    }[input.action];
-    const request = {objective};
-    if (input.action === "content") request.material_count = demo.requested_material_count;
-    const task = snapshot(fixtures.config, request);
-    let mounted = route(tools, action.entity, action.state, profileId, grants);
-    if (mounted.length < 2) throw new Error("符合实体、状态与角色的原子工具不足");
-    let added = [], handovers = [];
-    const makePrefix = (selection) => [
-      ["全局红线", {"红线": task.values.global_redlines, "合规规则": task.values.compliance_rules}],
-      ["Agent Profile 契约", profile.contract],
-      ["原子工具 Schema", selection.map(({name, input_schema, output_schema}) => ({name, input_schema, output_schema}))],
-    ];
-    const initialPrefix = makePrefix(mounted);
-    const anchors = {"目标": objective, "锁定实体": action.entity === "sku" ? demo.sku_id : demo.group_id,
-      "批次": demo.batch_id, "演示假设": fixtures.assumption, "否定约束": []};
-    const facts = [], memory = [], notes = [], skill = [], recent = [];
-    let currentInput = objective;
-    const stages = stageNames.map((title) => ({title, status: "neutral", message: ""}));
-    const stage = (index, status, message, details, label) => Object.assign(stages[index], {
-      status, message, details, label,
-    });
-    let boundary = null, output = null, writes = 0, finalValue = null, stockState = null;
-    let diffSummary = "";
-    const updatedTailSlots = [];
-    const gatewayChecks = [];
-
-    function boundaryDecision(path, reason, message) { boundary = {path, reason, message}; }
-    function check(name, site, purpose) {
-      const tool = allTools.get(name);
-      const reason = profileReason(tool, profileId, profile, grants);
-      if (reason) return {tool: name, purpose, reason, skipped_gateway: true};
-      const result = permissionGateway(tool, fixtures, identity, site);
-      const entry = {...result, purpose};
-      gatewayChecks.push(entry);
-      return entry;
-    }
-
-    const receipts = new Map();
-    function commit(name, site, key, payload, write, readName, read, expected, retry) {
-      const entry = check(name, site, "执行");
-      if (entry.reason) {
-        stage(4, "danger", "权限网关拒绝调用。", gatewayChecks, "网关拦截");
-        boundaryDecision("terminate", entry.reason, "权限未满足，终止本次调用。");
-        return null;
-      }
-      const invoke = () => {
-        if (receipts.has(key)) {
-          const previous = receipts.get(key);
-          if (previous.payload !== canonical(payload)) throw new Error("同一幂等键的参数不一致");
-          return {deduplicated: true};
-        }
-        write();
-        writes += 1;
-        receipts.set(key, {payload: canonical(payload)});
-        return {deduplicated: false};
-      };
-      invoke();
-      let repeated = false;
-      if (retry) {
-        const retryEntry = check(name, site, "超时重试");
-        if (!retryEntry.reason) repeated = invoke().deduplicated;
-      }
-      stage(5, "info", repeated ? "同一幂等键重试命中已有回执。" : "已携带幂等键写入。", {
-        idempotency_key: key, first_receipt: retry ? "模拟超时" : "已收到",
-        deduplicated: repeated, write_count: writes,
-      }, "写入 " + writes + " 次");
-      const readEntry = check(readName, site, "回读");
-      stage(4, "success", "校验 scoped Key、固定白名单和员工 OBO。", gatewayChecks, "网关放行");
-      const actual = readEntry.reason ? null : read();
-      const consistent = canonical(actual) === canonical(expected);
-      stage(6, consistent ? "success" : "danger",
-        consistent ? "通过 MCP 读工具核对实际值。" : "回读不一致，触发告警。",
-        {expected, actual}, consistent ? "回读一致" : "回读告警");
-      return actual;
-    }
-
-    if (input.action === "content") {
-      const modelRead = check("read_sku", sku.site, "商品本体");
-      const materialRead = check("list_material_history", sku.site, "历史素材");
-      if (!modelRead.reason) facts.push(sku);
-      if (!materialRead.reason) facts.push(await historyReference(demo, allTools.get("list_material_history")));
-      skill.push("大衣投放素材逐套标注成分");
-      if (input.negative && !modelRead.reason && !materialRead.reason) {
-        anchors["否定约束"].push(demo.negative_constraint);
-        if (task.values.recent_turns > 0) recent.push(currentInput);
-        currentInput = demo.negative_constraint;
-        updatedTailSlots.push("免压锚点", "最近 K 轮原文", "当次输入");
-        diffSummary = "已追加否定约束：前缀哈希保持 0 变化（命中缓存），仅更新尾部 01 免压锚点、07 最近 K 轮原文与 08 当次输入。";
-      }
-      if (input.staff === "STAFF-CAMPAIGN" || input.staff === "STAFF-CONTENT") {
-        memory.push({channel: "A", preference: "展示时优先短句"});
-      }
-      if (!modelRead.reason && !materialRead.reason) notes.push("已查商品本体及历史素材");
-      else {
-        const denied = modelRead.reason ? modelRead : materialRead;
-        stage(0, "success", "内容域读工具通过 Profile 可见性检查。");
-        stage(1, "info", "资料查询属于只读与草稿。", null, riskNames.read_draft);
-        stage(2, "neutral", "只读查询不进入高风险审批。", null, "不适用");
-        stage(3, "neutral", "本次未挂起。", null, "不适用");
-        stage(4, "danger", "资料读取被权限网关硬拦截（Agent 作用域 ∩ 员工 OBO 未满足）。", gatewayChecks, "网关拦截");
-        boundaryDecision("terminate", denied.reason, "前置资料读取未通过网关交集校验，停止生成与交付。");
-      }
-      if (!boundary) {
-        output = await runRules(task.values, rules, sku, input.contentMode,
-          input.negative ? [demo.negative_term] : []);
-        if (output.status === "downgraded_draft") {
-          const why = "⑥ 的重生成轮数已达上限，保留带问题索引的草稿转人工。";
-          stage(0, "success", "内容域资料读取已通过 Profile。");
-          stage(1, "info", "⑥ 拦截未放行，未进入画布写入阶段。", null, "拦截转草稿");
-          stage(2, "neutral", "未进入审批。", null, "未进入");
-          stage(3, "neutral", "本次未挂起。", null, "未进入");
-          stage(4, "neutral", "产出已被 ⑥ 降级为草稿，未向外部发起 save_canvas 写调用（前置只读网关记录见展开）。",
-            gatewayChecks, "写调用未发起");
-          notes.push(why);
-        } else {
-          const reason = profileReason(mainTool, profileId, profile, grants);
-          if (reason) {
-            stage(0, "danger", "发起人缺少 Canvas 写权限，写请求在 Profile 前置拦截。", {reason}, "前置拦截");
-            stage(1, "neutral", "已在 Profile 阶段拦停。", null, "未进入");
-            stage(2, "neutral", "未进入审批。", null, "未进入");
-            stage(3, "neutral", "本次未挂起。", null, "未进入");
-            stage(4, "neutral", "写操作已在 Profile 前置拦下，未向网关发起 save_canvas 写调用。",
-              gatewayChecks, "写调用未发起");
-            boundaryDecision("downgrade", reason, "降级为只读结果或私有草稿。");
-          } else {
-            stage(0, "success", "内容域资料读取与 Canvas 写入通过 Profile。");
-            stage(1, "info", "⑥ 检查通过，Canvas 保存属于可回滚写操作。", null, riskNames.reversible_write);
-            stage(2, "neutral", "可回滚写操作无需高风险审批。", null, "不适用");
-            stage(3, "neutral", "本次未挂起。", null, "不适用");
-            const canvas = {sku_id: sku.sku_id, materials: output.materials};
-            let saved = null;
-            const actual = commit("save_canvas", sku.site, "sandbox-canvas", canvas,
-              () => { saved = clone(canvas); }, "read_canvas", () => saved, canvas, false);
-            if (actual) notes.push("Canvas 保存并回读一致");
-          }
-        }
-      }
-    }
-
-    if (input.action === "stock") {
-      const gate = check(mainTool.name, sku.site, "查询库存");
-      stage(0, "success", "通过清单内的库存读取权限检查。");
-      stage(1, "info", "库存查询属于只读与草稿。", null, riskNames.read_draft);
-      stage(2, "neutral", "库存查询无需高风险审批。", null, "不适用");
-      stage(3, "neutral", "本次未挂起。", null, "不适用");
-      stage(4, gate.reason ? "danger" : "success",
-        gate.reason ? "库存读取被权限网关硬拦截。" : "库存查询已通过权限网关。", gatewayChecks,
-        gate.reason ? "网关拦截" : "读调用放行");
-      if (gate.reason) boundaryDecision("terminate", gate.reason, "库存读取被网关拦截。");
-      else {
-        stockState = input.stockMode === "frozen" ? "inventory_frozen" : batch.state;
-        facts.push({...batch, state: stockState});
-        const next = expand(tools, mounted, mainTool, action.state, stockState, action.entity, profileId, profile.domain);
-        ({mounted, added, handovers} = next);
-        if (stockState === "inventory_frozen") {
-          notes.push("库存已冻结，沿状态边补挂本域工具，跨域调拨交主控转派。");
-          updatedTailSlots.push("Agent 任务笔记", "事实卡");
-          diffSummary = "状态变为「库存已冻结」：沿边补挂 " + added.length + " 个内容域工具并触发 1 次前缀重建；供应链调拨不挂给本域，已发出转派信号。";
-        } else {
-          notes.push("库存正常，复用原前缀（重建 0 次）。");
-        }
-        for (const tool of added) {
-          const followUp = check(tool.name, sku.site, "沿边补挂后读取");
-          if (followUp.reason) {
-            boundaryDecision("terminate", followUp.reason, "后续工具已补挂，发起人的 OBO 权限不足以调用。");
-            stage(4, "danger", "库存查询通过，后续读取被网关拦截。", gatewayChecks, "部分拦截");
-            break;
-          }
-          if (tool.name === "list_alternative_batches") {
-            facts.push({"可替代在售批次": Object.values(ontology.batches)
-              .filter((item) => item.sku_id === sku.sku_id && item.batch_id !== batch.batch_id
-                && item.state === "inventory_available").map((item) => item.batch_id)});
-          } else {
-            facts.push({"预售素材规范": "预售素材须注明发货条件"});
-          }
-        }
-        stage(5, "neutral", "本链路仅执行读取。", null, "不适用");
-        stage(6, "neutral", "未产生写入回执。", null, "不适用");
-      }
-    }
-
-    if (input.action === "budget") {
-      const reason = profileReason(mainTool, profileId, profile, grants);
-      finalValue = oldBudget;
-      if (reason) {
-        stage(0, "danger", "发起人缺少预算写权限，在调工具前直接拦下，审批链未启动。", {reason}, "前置拦截");
-        boundaryDecision("downgrade", reason, "不打扰主管审批，直接降级生成 budget_draft 预算草稿单。");
-      } else {
-        stage(0, "success", "发起人角色具备预算写权限。");
-        stage(1, "info", "资金变更属高风险操作，须经独立主管审批。", null, riskNames.high_risk);
-        const snapshotReads = ["read_ad_group", "check_inventory", "read_sku"];
-        const before = {group_status: group.status, group_budget: group.daily_budget,
-          group_site: group.site, group_sku_id: group.sku_id, batch_id: batch.batch_id,
-          batch_sku_id: batch.sku_id, batch_version: batch.version, batch_state: batch.state,
-          sku_status: sku.status, sku_site: sku.site};
-        const canRead = (purpose) => snapshotReads.every((name) =>
-          !check(name, name === "read_ad_group" ? group.site : sku.site, purpose).reason);
-        if (!canRead("审批挂起快照")) {
-          stage(2, "neutral", "前置快照读取被网关拦截，未创建挂起审批单。", null, "未挂起");
-          stage(3, "neutral", "本次未挂起。", null, "未进入");
-          stage(4, "danger", "员工 OBO 站点或读权限未通过网关交集校验。", gatewayChecks, "网关拦截");
-          boundaryDecision("terminate", gatewayChecks.find((entry) => entry.reason)?.reason, "跨站点或无读权限，网关硬拦截。");
-        } else {
-          const snapshotChecks = clone(gatewayChecks);
-          facts.push({group_id: group.group_id, ...before});
-          const approver = input.approval === "self" ? input.staff : "STAFF-SUPERVISOR";
-          const approvals = employeeGrants(fixtures, approver, "approval_roles");
-          const approved = approver !== input.staff && approvals.has(profile.approval_role)
-            && fixtures.employees[approver]?.sites.includes(sku.site) && input.approval !== "rejected";
-          const approvalReason = approver === input.staff ? "self_approval_forbidden"
-            : input.approval === "rejected" ? "approval_rejected" : "approver_role_or_site_required";
-          notes.push("挂起执行现场已保存至模拟 Checkpointer");
-          stage(2, approved ? "success" : "danger", approved ? "独立投放主管批准。"
-            : input.approval === "self" ? "拒绝发起人自审，任务维持挂起。" : "投放主管驳回调整请求。",
-          {initiator_id: input.staff, approver_id: approver, ...(approved ? {} : {reason: approvalReason}),
-            "前置挂起快照读": "3 项只读均已过网关"},
-          approved ? "已批准" : input.approval === "self" ? "拒绝自审" : "已驳回");
-          if (!approved) {
-            stage(3, "neutral", "审批未放行，未进入恢复前强校。", null, "未进入");
-            stage(4, "neutral", "审批未放行，未向外部平台发起预算写调用（挂起前只读网关记录见展开）。",
-              snapshotChecks, "写调用未发起");
-            if (input.approval === "rejected") {
-              boundaryDecision("terminate", approvalReason, "主管驳回，终止本次预算调整。");
-            }
-          } else {
-            const latest = input.stale ? {...before, batch_state: "inventory_frozen", batch_version: batch.version + 1} : {...before};
-            const changed = Object.keys(before).filter((key) => before[key] !== latest[key]).sort();
-            const valid = canRead("恢复前强校") && latest.sku_status === "on_sale"
-              && latest.batch_state === "inventory_available" && latest.group_status === "active"
-              && latest.group_sku_id === latest.batch_sku_id && latest.group_site === latest.sku_site;
-            const reassess = changed.length > 0 || !valid;
-            stage(3, reassess ? "danger" : "success", reassess
-              ? "挂起期间批次状态/版本已变，阻断续跑并提示重新评估。" : "商品在售，批次版本和广告组状态与挂起时一致。",
-            {before, latest, changed_fields: changed}, reassess ? "阻断重评" : "强校通过");
-            if (reassess) {
-              stage(4, "neutral", "恢复前强校已阻断，未向外部平台发起预算写调用（前置只读网关记录见展开）。",
-                gatewayChecks, "写调用未发起");
-            } else {
-              const args = {group_id: group.group_id, daily_budget: newBudget};
-              const readback = commit("adjust_ad_budget", group.site, "sandbox-adjust-budget",
-                args, () => { finalValue = newBudget; }, "read_ad_group",
-                () => ({daily_budget: finalValue}), {daily_budget: newBudget}, input.retry);
-              if (readback) notes.push("预算写入完成，平台回读一致");
-            }
-          }
-        }
-      }
-    }
-    const prefix = makePrefix(mounted);
-    const rebuilds = added.length ? 1 : 0;
-    const currentHash = await fingerprint(prefix);
-    const baseHash = rebuilds ? await fingerprint(initialPrefix) : currentHash;
-    const simResult = {
-      action: input.action, stages, boundary, output, mounted, added, handovers, writes,
-      oldBudget, requestedBudget: newBudget, finalValue, stockState,
-      context: {
-        prefix, prefix_hash: currentHash, prefix_rebuild_count: rebuilds, baseHash, config_version: task.version,
-        diffSummary, updatedTailSlots,
-        tail: [
-          ["免压锚点", anchors], ["条目式摘要", []], ["Agent 任务笔记", notes], ["叶子 Skill 说明", skill],
-          ["记忆简报", memory], ["事实卡", facts], ["最近 K 轮原文", recent], ["当次输入", currentInput],
+      actor: "投放员工 · STAFF-CAMPAIGN",
+      prompt: "“给秋冬合成大衣出 3 套投放素材，不提竞品，合规后保存画布”",
+      routerLine: "实体链接锁定 SKU-COAT-DEMO",
+      routedPill: {text: "待路由", tone: ""},
+      lockedTools: [],
+      addedTools: [],
+      handoverTools: [],
+      prefixLocked: true,
+      rebuilds: 0,
+      profileChip: "内容域 Profile",
+      toolsChip: "待挂载 Schema",
+      toolsChipExpanded: false,
+      prefixHash: "61e037f0…a200",
+      hashTag: {text: "● 字节未变", rebuilt: false},
+      prefixFlash: "",
+      tailSlots: [
+        {key: "免压锚点", val: "目标：出 3 套大衣素材 · 实体 SKU-COAT-DEMO", anchor: true, fresh: false},
+        {key: "最近原话", val: "保留最近 K=3 轮员工对话上下文", anchor: false, fresh: false},
+      ],
+      gates: {
+        profile: {pill: "待命", tone: "", desc: "调工具前先验写权限，无权限当场拦停不打扰主管", nodeState: ""},
+        approval: {pill: "待命", tone: "", desc: "高危 interrupt 挂起，严禁发起人自审", nodeState: ""},
+        precheck: {pill: "待命", tone: "", desc: "唤醒前重验批次版本与在售状态", nodeState: ""},
+        gateway: {pill: "待命", tone: "", desc: "scoped Key + 白名单 + Agent 作用域 ∩ 员工 OBO", nodeState: ""},
+      },
+      activeDomain: "content",
+      handoverDomain: "",
+      loopPill: {text: "内容域", tone: "tone-blue"},
+      loopActivity: "独立 Session 推理中，子 Agent 跑完即毁只返 JSON",
+      boundary: {pill: "未触发", tone: "", desc: "不做权限判决，专管被拦后的转派 / 降级草稿 / 澄清 / 终止", nodeState: ""},
+      mcp: {pill: "待调用", tone: "", budget: "500", budgetBump: false, writes: "0 次", readback: "—", nodeState: ""},
+      handle: {pill: "空闲", tone: "", desc: "长明细落盘生成句柄，仅把摘要 + Schema + 2 条样本送进尾部", nodeState: ""},
+      ruleEngine: {
+        pill: "待送检",
+        tone: "",
+        nodeState: "",
+        cards: [
+          {st: "待生成", sub: "秋冬大衣主图", cls: ""},
+          {st: "待生成", sub: "面料卖点卡", cls: ""},
+          {st: "待生成", sub: "穿搭场景卡", cls: ""},
         ],
       },
+      outputText: "等待流程推进…",
+      outputState: "",
+      logCount: 1,
+      logText: "#001 固化四层任务配置快照（绝不回灌上下文）",
+      nodeStates: {},
+      ...overrides,
     };
-    simResult.verdict = buildVerdict(simResult, input, demo);
-    return simResult;
   }
 
-  function element(tag, className, ...children) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    for (const child of children) {
-      if (child !== null && child !== undefined) node.append(child instanceof Node ? child : String(child));
+  // Build frame sequences for the 4 interactive playbooks
+  function buildPlaybookFrames(playbookId) {
+    const w = state.whatif;
+
+    if (playbookId === "content_flow") {
+      const frames = [];
+      frames.push({
+        short: "锁配置与路由",
+        stage: "进入 & 路由",
+        badgeTone: "info",
+        from: "prompt",
+        to: "neo4j",
+        beamColor: "#165dff",
+        packetText: "固化4层快照 + 实体链接",
+        packetTone: "tone-blue",
+        headline: "① 请求进入 Harness：先锁四层配置快照，Flash 路由到能力图谱",
+        explain: "企业级红线（「成分以商品本体为准」）被设为不可覆盖字段；DeepSeek V4.1 Flash 完成唯一实体链接 SKU-COAT-DEMO，送入 Neo4j 筛工具。",
+        takeaways: ["企业红线不可覆盖", "16 工具准备按边筛选"],
+        apply(s) {
+          s.actor = "投放员工 · STAFF-CAMPAIGN";
+          s.prompt = "“给秋冬合成大衣出 3 套投放素材（金额与套数为演示假设）”";
+          s.routerLine = "已锁定唯一实体 SKU-COAT-DEMO";
+          s.routedPill = {text: "检索中…", tone: "tone-blue"};
+          s.nodeStates = {prompt: "is-pass", router: "is-pass", neo4j: "is-focus"};
+          s.logCount = 3;
+          s.logText = "#003 entity_linked → SKU-COAT-DEMO";
+        },
+      });
+
+      frames.push({
+        short: "4工具锁入前缀",
+        stage: "路由装配",
+        badgeTone: "success",
+        from: "neo4j",
+        to: "prefix",
+        beamColor: "#0d8a56",
+        packetText: "仅挂 4 个原子工具 Schema",
+        packetTone: "tone-green",
+        headline: "② 能力图谱 16 筛 4 锁进前缀：保护大模型 KV Cache 命中率",
+        explain: "按「实体 SKU + 状态待生成 + 内容域 Profile」仅点亮 4 盏绿灯（read_sku / list_material_history / save_canvas / read_canvas），其余 12 个工具不塞进前缀。",
+        takeaways: ["工具裁剪 16 → 4", "前缀 Hash 锁定 0 重建"],
+        apply(s) {
+          s.lockedTools = ["read_sku", "list_material_history", "save_canvas", "read_canvas"];
+          s.routedPill = {text: "筛出 4 / 16", tone: "tone-green"};
+          s.toolsChip = "4 个原子工具 Schema";
+          s.prefixHash = "61e037f0…a200";
+          s.prefixFlash = "cache-hit-flash";
+          s.nodeStates = {prompt: "is-pass", router: "is-pass", neo4j: "is-pass", prefix: "is-pass is-focus"};
+          s.logCount = 5;
+          s.logText = "#005 context_locked → 前缀 Hash 已锁定";
+        },
+      });
+
+      frames.push({
+        short: "32行长返回转句柄",
+        stage: "拿到工具返回",
+        badgeTone: "info",
+        from: "mcp",
+        to: "handle",
+        beamColor: "#165dff",
+        packetText: "32行历史素材 → 落盘句柄",
+        packetTone: "tone-blue",
+        headline: "③ 过网关读 MCP：32 行历史素材超阈值，自动卸载成临时句柄",
+        explain: "哪怕是只读查询也必过闸 04 权限网关；返回的 32 行历史素材不直接塞爆窗口，而是落临时存储生成句柄，只把「摘要 + 2 条样本」追加到尾部。",
+        takeaways: ["只读必过权限网关", "32 行压缩为句柄 + 2 样本"],
+        apply(s) {
+          s.prefixFlash = "";
+          s.gates.profile = {pill: "放行只读", tone: "pass", desc: "read_sku / list_material_history 权限通过", nodeState: "is-pass"};
+          s.gates.gateway = {pill: "交集放行", tone: "pass", desc: "Agent 作用域 ∩ STAFF-CAMPAIGN 站点一致", nodeState: "is-pass"};
+          s.mcp.pill = "返回 32 行";
+          s.mcp.tone = "tone-blue";
+          s.mcp.nodeState = "is-pass";
+          s.handle = {
+            pill: "hdl_mat_32",
+            tone: "tone-blue",
+            desc: "已落盘 32 行历史素材，仅向尾部注入摘要 + 2 条样本，支持按需分页",
+            nodeState: "is-pass is-focus",
+          };
+          s.tailSlots = [
+            {key: "免压锚点", val: "目标：出 3 套大衣素材 · 实体 SKU-COAT-DEMO", anchor: true, fresh: false},
+            {key: "本体事实", val: "羊毛 30% / 聚酯纤维 70%（在售）", anchor: false, fresh: true},
+            {key: "句柄摘要", val: "hdl_mat_32（共 32 行，附 2 条样本）", anchor: false, fresh: true},
+          ];
+          s.nodeStates = {
+            prompt: "is-pass", router: "is-pass", neo4j: "is-pass", prefix: "is-pass",
+            loop: "is-pass", mcp: "is-pass", handle: "is-pass is-focus", tail: "is-focus",
+          };
+          s.logCount = 10;
+          s.logText = "#010 tool_result_handle → 32 行转句柄落盘";
+        },
+      });
+
+      if (w.negative) {
+        frames.push({
+          short: "追问不破前缀缓存",
+          stage: "上下文治理",
+          badgeTone: "success",
+          from: "prompt",
+          to: "tail",
+          beamColor: "#0d8a56",
+          packetText: "追加「不要提某竞品」→ 尾部锚点",
+          packetTone: "tone-green",
+          headline: "④ 员工中途追问「不要提某竞品」：只改尾部免压锚点，前缀零重建！",
+          explain: "传统做法把新约束拼进 System Prompt 导致整段 KV 缓存失效；Harness 严守前缀纪律，把否定约束写入尾部「免压锚点」槽位，前缀字节纹丝不动。",
+          takeaways: ["前缀重建 0 次", "免压锚点防多轮遗忘"],
+          apply(s) {
+            s.prompt = "追问补充：“对了，文案里千万不要提某竞品！”";
+            s.prefixFlash = "cache-hit-flash";
+            s.hashTag = {text: "● 命中缓存 (0 重建)", rebuilt: false};
+            s.tailSlots = [
+              {key: "免压锚点", val: "SKU-COAT-DEMO｜禁提：某竞品（免压缩）", anchor: true, fresh: true},
+              {key: "本体事实", val: "羊毛 30% / 聚酯纤维 70%（在售）", anchor: false, fresh: false},
+              {key: "句柄摘要", val: "hdl_mat_32（共 32 行，附 2 条样本）", anchor: false, fresh: false},
+            ];
+            s.nodeStates = {
+              prompt: "is-focus", prefix: "is-pass", tail: "is-pass is-focus",
+            };
+            s.logCount = 12;
+            s.logText = "#012 context_updated → 仅更新尾部免压锚点，前缀 Hash 未变";
+          },
+        });
+      }
+
+      if (w.ruleMode === "repair") {
+        frames.push({
+          short: "⑥ 抓出第2套漏标",
+          stage: "输出前拦截",
+          badgeTone: "danger",
+          from: "loop",
+          to: "rule-engine",
+          beamColor: "#c81e3a",
+          packetText: "3套初稿送检 → #2 缺合规标签",
+          packetTone: "tone-danger",
+          headline: "⑤ 独立子系统 ⑥ 输出拦截引擎终检：当场抓出第 2 套漏「成分已标注」",
+          explain: "⑥ 由灰度评测规则演化而来，独立于 Agent 运行。核对发现素材 #1、#3 合规，但素材 #2 漏掉必填合规标签，立即拦截不放行写库！",
+          takeaways: ["一次达成率 80% 痛点拦截", "精准定位违规单套 #2"],
+          apply(s) {
+            s.prefixFlash = "";
+            s.loopActivity = "已生成 3 套大衣初稿，送交 ⑥ 输出拦截规则引擎终检";
+            s.ruleEngine = {
+              pill: "拦截 #2 违规",
+              tone: "tone-red",
+              nodeState: "is-block is-focus",
+              cards: [
+                {st: "✓ 初检通过", sub: "成分与标签齐全", cls: "st-ok"},
+                {st: "✕ 缺必填标签", sub: "漏「成分已标注」", cls: "st-bad"},
+                {st: "✓ 初检通过", sub: "成分与标签齐全", cls: "st-ok"},
+              ],
+            };
+            s.nodeStates = {loop: "is-pass", "rule-engine": "is-block is-focus"};
+            s.logCount = 16;
+            s.logText = "#016 output_intercepted → 第 2 套触发 COMPLIANCE_LABEL_MISSING";
+          },
+        });
+
+        frames.push({
+          short: "仅局部重跑第2套",
+          stage: "局部重生成",
+          badgeTone: "info",
+          from: "rule-engine",
+          to: "loop",
+          beamColor: "#165dff",
+          packetText: "打回错误码 → 仅重做素材 #2",
+          packetTone: "tone-blue",
+          headline: "⑥ 精准局部重做：保留 #1 和 #3 指纹不动，仅打回 Loop 重跑素材 #2",
+          explain: "结构化违规原因追加到尾部，内容域 Loop 只重跑第 2 套（三套调用次数 1 / 2 / 1），二检全部通过，将整体交付准确率从 80% 抬升至 90%+。",
+          takeaways: ["各套生成次数 1 / 2 / 1", "#1 #3 指纹零浪费"],
+          apply(s) {
+            s.loopActivity = "按 ⑥ 结构化错误码局部重做素材 #2，#1 与 #3 保持原指纹";
+            s.tailSlots = [
+              ...s.tailSlots.slice(0, 2),
+              {key: "⑥ 打回修正", val: "仅重生成 #2：补齐标签「成分已标注」", anchor: false, fresh: true},
+            ];
+            s.ruleEngine = {
+              pill: "二检全通过",
+              tone: "tone-green",
+              nodeState: "is-pass",
+              cards: [
+                {st: "✓ 保持原稿", sub: "调用 1 次", cls: "st-ok"},
+                {st: "✓ 修订通过", sub: "局部重做 (调用 2 次)", cls: "st-fixing"},
+                {st: "✓ 保持原稿", sub: "调用 1 次", cls: "st-ok"},
+              ],
+            };
+            s.nodeStates = {loop: "is-focus", tail: "is-focus", "rule-engine": "is-pass"};
+            s.logCount = 18;
+            s.logText = "#018 agent_loop_regenerated → 素材 #2 修订后终检放行";
+          },
+        });
+
+        frames.push({
+          short: "写画布并回读交付",
+          stage: "提交 & 回读",
+          badgeTone: "success",
+          from: "rule-engine",
+          to: "output",
+          beamColor: "#0d8a56",
+          packetText: "save_canvas 写库 + 回读一致",
+          packetTone: "tone-green",
+          headline: "⑦ 过权限网关写入画布并回读核对：3 套合规素材正式交付",
+          explain: "save_canvas 为可回滚写操作，经闸 04 权限网关核验 OBO 交集后落库，并立即调用 read_canvas 回读比对一致，全程前缀 0 重建。",
+          takeaways: ["写后必回读核验", "事件日志只追加不回灌"],
+          apply(s) {
+            s.ruleEngine.cards[1] = {st: "✓ 终检通过", sub: "调用 2 次 · 已补标", cls: "st-ok"};
+            s.gates.gateway = {pill: "写画布放行", tone: "pass", desc: "canvas:write 满足 Agent ∩ OBO 交集", nodeState: "is-pass"};
+            s.mcp = {pill: "画布已落库", tone: "tone-green", budget: "500", budgetBump: false, writes: "1 次", readback: "一致 ✓", nodeState: "is-pass"};
+            s.outputText = "✅ 3 套大衣合规素材已存画布并回读一致（生成调用 1/2/1）";
+            s.outputState = "is-pass is-focus";
+            s.nodeStates = {"rule-engine": "is-pass", mcp: "is-pass", output: "is-pass is-focus", eventlog: "is-pass"};
+            s.logCount = 22;
+            s.logText = "#022 readback_match → 画布回读与预期 100% 一致";
+          },
+        });
+      } else if (w.ruleMode === "persistent") {
+        frames.push({
+          short: "连续2轮违规达上限",
+          stage: "输出前拦截",
+          badgeTone: "danger",
+          from: "loop",
+          to: "rule-engine",
+          beamColor: "#c81e3a",
+          packetText: "重跑 2/2 轮仍含违禁词「永久保暖」",
+          packetTone: "tone-danger",
+          headline: "⑤ ⑥ 连续 2 轮抓出违禁词「永久保暖」：触达重生成上限 (2/2)，拒绝死循环",
+          explain: "若模型在局部重生成 2 轮后仍无法消除违禁词，⑥ 硬性熔断循环，严禁无休止烧 Token 或带病写入线上画布。",
+          takeaways: ["硬上限 2/2 轮防死循环", "严禁带病写库"],
+          apply(s) {
+            s.prefixFlash = "";
+            s.loopActivity = "局部重生成已达上限 2 / 2 轮，仍命中企业红线违禁词";
+            s.ruleEngine = {
+              pill: "超上限熔断 2/2",
+              tone: "tone-red",
+              nodeState: "is-block is-focus",
+              cards: [
+                {st: "✓ 初检通过", sub: "合规", cls: "st-ok"},
+                {st: "✕ 违禁词未消", sub: "2 轮仍含「永久保暖」", cls: "st-bad"},
+                {st: "✓ 初检通过", sub: "合规", cls: "st-ok"},
+              ],
+            };
+            s.nodeStates = {loop: "is-warn", "rule-engine": "is-block is-focus"};
+            s.logCount = 17;
+            s.logText = "#017 manual_review → 重生成达 2/2 上限，触发降级";
+          },
+        });
+
+        frames.push({
+          short: "拦停写库转人工草稿",
+          stage: "善后降级",
+          badgeTone: "warning",
+          from: "rule-engine",
+          to: "boundary",
+          beamColor: "#d97706",
+          packetText: "拦停 save_canvas → 降级人工草稿",
+          packetTone: "tone-amber",
+          headline: "⑥ 边界 Agent 介入善后：拦停画布写入（写库 0 次），打包违规原因转人工复核",
+          explain: "canvas_withheld 确保脏数据零落库；边界 Agent 将已通过的 #1、#3 与带错误高亮的 #2 打包为草稿卡交给员工手动微调。",
+          takeaways: ["画布真实写入 0 次", "边界 Agent 柔性降级草稿"],
+          apply(s) {
+            s.boundary = {
+              pill: "降级草稿",
+              tone: "tone-amber",
+              desc: "已拦停 save_canvas 写库，生成带违规标注的人工复核草稿包",
+              nodeState: "is-warn is-focus",
+            };
+            s.ruleEngine.cards[1] = {st: "⚠ 待人工改词", sub: "草稿态（未入正式库）", cls: "st-draft"};
+            s.mcp.writes = "0 次";
+            s.mcp.readback = "已拦停";
+            s.outputText = "⚠️ 已降级为人工复核草稿（附错误定位），线上画布零污染";
+            s.outputState = "is-warn is-focus";
+            s.nodeStates = {"rule-engine": "is-warn", boundary: "is-warn is-focus", output: "is-warn"};
+            s.logCount = 19;
+            s.logText = "#019 canvas_withheld → 线上画布未写入，已交付草稿包";
+          },
+        });
+      } else {
+        frames.push({
+          short: "⑥ 一次全过写库",
+          stage: "终检 & 提交",
+          badgeTone: "success",
+          from: "loop",
+          to: "output",
+          beamColor: "#0d8a56",
+          packetText: "3套一次全过 → 写画布并回读",
+          packetTone: "tone-green",
+          headline: "⑤ 3 套素材一次通过 ⑥ 终检：直接过权限网关落库并回读一致",
+          explain: "当 3 套初稿全部满足商品本体成分、必填合规标签与否定约束时，零重跑直接过网关写入画布（各套生成调用 1 / 1 / 1）。",
+          takeaways: ["生成调用 1 / 1 / 1", "零打回极速交付"],
+          apply(s) {
+            s.prefixFlash = "";
+            s.ruleEngine = {
+              pill: "一次全过",
+              tone: "tone-green",
+              nodeState: "is-pass",
+              cards: [
+                {st: "✓ 一次通过", sub: "调用 1 次", cls: "st-ok"},
+                {st: "✓ 一次通过", sub: "调用 1 次", cls: "st-ok"},
+                {st: "✓ 一次通过", sub: "调用 1 次", cls: "st-ok"},
+              ],
+            };
+            s.mcp = {pill: "画布已落库", tone: "tone-green", budget: "500", budgetBump: false, writes: "1 次", readback: "一致 ✓", nodeState: "is-pass"};
+            s.outputText = "✅ 3 套素材一次过检写库并回读一致（调用 1/1/1）";
+            s.outputState = "is-pass is-focus";
+            s.nodeStates = {loop: "is-pass", "rule-engine": "is-pass", mcp: "is-pass", output: "is-pass is-focus"};
+            s.logCount = 18;
+            s.logText = "#018 readback_match → 画布写入与回读一致";
+          },
+        });
+      }
+      return frames;
     }
-    return node;
-  }
 
-  function badge(kind, text) { return element("span", "badge " + kind, element("i"), text); }
-  function button(text, classes = "button") {
-    const node = element("button", classes, text);
-    node.type = "button";
-    return node;
-  }
+    if (playbookId === "budget_flow") {
+      const actorLabel = w.crossSite ? "异站员工 · STAFF-OTHER-SITE" : "投放员工 · STAFF-CAMPAIGN";
+      const frames = [];
 
-  function expandable(label, body, className) {
-    return element("details", className, element("summary", "", label), body);
-  }
+      frames.push({
+        short: "切投放域挂3工具",
+        stage: "路由 & 闸01",
+        badgeTone: "info",
+        from: "prompt",
+        to: "gate-profile",
+        beamColor: "#165dff",
+        packetText: "日预算 500 → 1200 (high_risk)",
+        packetTone: "tone-blue",
+        headline: "① 投放域子任务启动：挂载 3 个投放原子工具，过闸 01 Profile 写权限初检",
+        explain: "主控派发至投放增长域（新子任务独立前缀 Hash），筛出 adjust_ad_budget 等 3 个工具；发起人具备 ads:write 角色权限，闸 01 放行。",
+        takeaways: ["独立投放域 Profile", "识别为高风险写操作"],
+        apply(s) {
+          s.actor = actorLabel;
+          s.prompt = "“将大衣广告组 AD-GROUP-DEMO 日预算从 500 调到 1200（演示假设）”";
+          s.routerLine = "锁定广告组 AD-GROUP-DEMO（当前日预算 500）";
+          s.lockedTools = ["adjust_ad_budget", "read_ad_group", "read_ad_delivery"];
+          s.routedPill = {text: "筛出 3 / 16", tone: "tone-green"};
+          s.profileChip = "投放域 Profile";
+          s.toolsChip = "3 个投放工具 Schema";
+          s.prefixHash = "94b8c12e…f091";
+          s.activeDomain = "advertising";
+          s.loopPill = {text: "投放域", tone: "tone-blue"};
+          s.loopActivity = "准备调用 adjust_ad_budget(1200)，命中 high_risk 高危分级";
+          s.tailSlots = [
+            {key: "免压锚点", val: "目标：AD-GROUP-DEMO 日预算 500 → 1200（演示假设）", anchor: true, fresh: true},
+            {key: "关联批次", val: "BATCH-COAT-DEMO (version=1, 在售)", anchor: false, fresh: false},
+          ];
+          s.gates.profile = {pill: "具备写权限", tone: "pass", desc: "角色含 ads:write，通过前置初检", nodeState: "is-pass is-focus"};
+          s.nodeStates = {prompt: "is-pass", neo4j: "is-pass", prefix: "is-pass", "gate-profile": "is-pass is-focus", loop: "is-focus"};
+          s.logCount = 4;
+          s.logText = "#004 risk_classified → adjust_ad_budget 判定为 high_risk";
+        },
+      });
 
-  const names = {
-    staff_id: "员工 OBO", obo_staff_id: "透传员工 OBO", reason: "原因码", decision: "判定",
-    rule_version: "规则版本", derived_from: "来源评测", regeneration_rounds: "重生成轮数",
-    tool: "原子工具", tools: "原子工具", server: "MCP Server", profile: "执行域 Profile",
-    status: "状态", item_index: "素材索引", code: "违规码", field: "字段", issues: "违规项",
-    scoped_key: "scoped Key", whitelisted: "固定工具白名单", obo_present: "员工 OBO 已登记",
-    scope_intersection: "Agent 作用域 ∩ 员工 OBO", checks: "校验项",
-    effective_permissions: "实际生效权限", purpose: "调用用途", args: "调用参数",
-    handle: "引用句柄", schema: "Schema", sample: "样本", summary: "摘要",
-    row_count: "行数", idempotency_key: "幂等键", deduplicated: "重复键命中",
-    write_count: "实际写入次数", expected: "预期值", actual: "实际回读值", receipt: "执行回执",
-    first_receipt: "首次回执",
-    before: "挂起时快照", latest: "恢复前最新", changed_fields: "变更字段",
-    approver_id: "审批人", initiator_id: "发起人", thread_id: "线程 ID",
-    config_version: "配置版本", batch_version: "批次版本", batch_state: "批次状态",
-    group_budget: "广告组预算", daily_budget: "日预算", sku_status: "商品状态", group_status: "广告组状态",
-    group_id: "广告组", batch_id: "批次", sku_id: "SKU", target_domain: "目标域",
-    allowed_profiles: "允许角色", entity: "作用实体", target_entity: "作用实体",
-    target_id: "目标实体 ID", signal: "转派信号", state: "业务状态",
-    change: "变更说明", prefix_hash: "前缀哈希", prefix_rebuild_count: "前缀重建次数",
-    level: "风险等级", offset: "分页偏移", next_offset: "下一页偏移",
-    returned_ids: "本页记录 ID", fingerprint: "内容指纹",
-    material_fingerprint: "素材整体指纹", before_fingerprint: "重生成前指纹",
-    after_fingerprint: "重生成后指纹", targeted_issues: "定向修复违规码",
-    agent_profile: "执行域 Profile", approval_facts: "挂起快照事实",
-    group_site: "广告组站点", group_sku_id: "广告组绑定 SKU", batch_sku_id: "批次绑定 SKU",
-    sku_site: "商品站点", site: "站点", resume_node: "恢复节点", result: "返回结果",
-    added: "沿边补挂工具", handovers: "跨域转派项", new_state: "返回新状态",
-    previous_state: "原前置状态", source_tool: "触发工具", visited: "图谱遍历记录",
-    edge_state: "遍历状态边", hop: "跳数", matches_current_route: "满足本域三条件",
-    invalid_conditions: "失效条件", subtask_id: "子任务 ID",
-    target_tool_candidates: "目标域候选工具", role: "角色标识", domain: "所属业务域",
-    output: "输出契约", forbidden_terms: "违禁词", required_label: "必填合规标签",
-    input_schema: "入参 Schema", output_schema: "出参 Schema",
-    properties: "字段定义", required: "必填项", type: "数据类型", items: "元素类型",
-    version: "版本号", layers: "合并层级", values: "生效配置", ignored_overrides: "已忽略越界覆盖",
-    layer: "来源层", channel: "记忆通道", preference: "生效偏好",
-    material_id: "素材 ID", title: "标题", copy: "文案", format: "格式",
-    composition: "面料成分", compliance_labels: "合规标签", canvas_id: "画布 ID",
-    materials: "素材列表", assumption: "演示说明", path: "善后路径", draft: "降级产物",
-    kind: "类型", request: "原始请求",
-    task_id: "任务 ID", compliance_rules: "合规规则", global_redlines: "全局红线",
-    objective: "任务目标", ontology_facts: "锁定本体字段", recent_turns: "保留原文轮数 K", tone: "表达语气",
-  };
+      if (w.crossSite) {
+        frames.push({
+          short: "网关OBO异站硬拦截",
+          stage: "闸04 站点隔离",
+          badgeTone: "danger",
+          from: "loop",
+          to: "gate-gateway",
+          beamColor: "#c81e3a",
+          packetText: "demo_other_shop ≠ demo_shop",
+          packetTone: "tone-danger",
+          headline: "② 闸 04 权限网关当场硬拦截：虽然角色有调预算权，但 OBO 站点不匹配！",
+          explain: "异站员工能过闸 01 角色粗筛，但在读广告组或执行前必过闸 04：Agent 作用域 ∩ 员工 OBO 发现员工所属站点与商品站点无交集，当场阻断！",
+          takeaways: ["Agent ∩ 员工 OBO 站点隔离", "预算保持 500 / 写库 0 次"],
+          apply(s) {
+            s.gates.gateway = {
+              pill: "OBO 站点拦截",
+              tone: "block",
+              desc: "员工站点 demo_other_shop 与广告组 demo_shop 交集为空！",
+              nodeState: "is-block is-focus",
+            };
+            s.boundary = {
+              pill: "终止越权调用",
+              tone: "tone-red",
+              desc: "跨站点越权请求已终止并记录审计轨迹，提示切换本站授权人员",
+              nodeState: "is-warn",
+            };
+            s.outputText = "🛑 已被权限网关 OBO 站点隔离硬拦截（写库 0 次，预算仍为 500）";
+            s.outputState = "is-block";
+            s.nodeStates = {"gate-profile": "is-pass", "gate-gateway": "is-block is-focus", boundary: "is-warn", output: "is-block"};
+            s.logCount = 7;
+            s.logText = "#007 gateway_check → deny (obo_site_mismatch)";
+          },
+        });
+        return frames;
+      }
 
-  function isHashLike(value) {
-    return typeof value === "string" && /^(?:material:)?[0-9a-f]{64}$/.test(value);
-  }
+      frames.push({
+        short: "interrupt挂起禁自审",
+        stage: "闸02 审批挂起",
+        badgeTone: w.approvalMode === "self_only" ? "danger" : "warning",
+        from: "loop",
+        to: "gate-approval",
+        beamColor: w.approvalMode === "self_only" ? "#c81e3a" : "#d97706",
+        packetText: w.approvalMode === "self_only" ? "发起人尝试自审 → 拒绝！" : "Checkpointer 挂起 + 拦自审",
+        packetTone: w.approvalMode === "self_only" ? "tone-danger" : "tone-amber",
+        headline: w.approvalMode === "self_only"
+          ? "② Approval Gate 严禁自审：发起人 STAFF-CAMPAIGN 尝试点同意被当场拒绝！"
+          : "② LangGraph interrupt 挂起存盘：发起人先试自审被拒，必须等独立主管审批",
+        explain: "执行现场写入 Checkpointer 持久化；Approval Gate 强制校验 approver ≠ initiator，发起人自己点批准直接返回 self_approval_forbidden。",
+        takeaways: ["Checkpointer 保存现场", "代码级硬禁发起人自审"],
+        apply(s) {
+          s.loopActivity = "Thread 已 interrupt 挂起持久化，释放推理资源等待审批回调";
+          s.gates.approval = w.approvalMode === "self_only"
+            ? {pill: "自审已拒绝", tone: "block", desc: "approver == STAFF-CAMPAIGN，触发防自审红线！", nodeState: "is-block is-focus"}
+            : {pill: "自审被拒→待主管", tone: "warn", desc: "已拦停本人自审，等待独立主管 SUPERVISOR-ADS", nodeState: "is-warn is-focus"};
+          s.nodeStates = {"gate-profile": "is-pass", loop: "is-warn", "gate-approval": s.gates.approval.nodeState};
+          if (w.approvalMode === "self_only") {
+            s.outputText = "⏸ 仍处挂起态：本人自审无效，外部预算未发生任何改动（写库 0 次）";
+            s.outputState = "is-warn";
+          }
+          s.logCount = 8;
+          s.logText = "#008 approval_decision → denied (self_approval_forbidden)";
+        },
+      });
 
-  function formatShortHash(value) {
-    if (value.startsWith("material:")) {
-      const hex = value.slice(9);
-      return "material:" + hex.slice(0, 8) + "…" + hex.slice(-4);
+      if (w.approvalMode === "self_only") return frames;
+
+      if (w.approvalMode === "rejected") {
+        frames.push({
+          short: "主管驳回转降级草稿",
+          stage: "审批驳回",
+          badgeTone: "warning",
+          from: "gate-approval",
+          to: "boundary",
+          beamColor: "#d97706",
+          packetText: "主管驳回 → 边界 Agent 善后",
+          packetTone: "tone-amber",
+          headline: "③ 独立主管驳回预算上调：边界 Agent 接手生成降级投放草稿，外部零写入",
+          explain: "SUPERVISOR-ADS 驳回申请后，不唤醒写库节点，直接交边界 Agent 生成保守预算建议卡供员工重新确认。",
+          takeaways: ["驳回零副作用", "边界 Agent 接管善后"],
+          apply(s) {
+            s.gates.approval = {pill: "主管已驳回", tone: "block", desc: "SUPERVISOR-ADS 驳回本次调高申请", nodeState: "is-block"};
+            s.boundary = {pill: "降级预算草稿", tone: "tone-amber", desc: "已保留原预算 500，输出阶梯测试草稿建议", nodeState: "is-warn is-focus"};
+            s.outputText = "⚠️ 主管驳回：线上日预算保持 500（写库 0 次），已生成替代草稿";
+            s.outputState = "is-warn is-focus";
+            s.nodeStates = {"gate-approval": "is-block", boundary: "is-warn is-focus", output: "is-warn"};
+            s.logCount = 10;
+            s.logText = "#010 boundary_decision → downgrade (预算维持 500)";
+          },
+        });
+        return frames;
+      }
+
+      if (w.staleBatch) {
+        frames.push({
+          short: "批次已改版阻断恢复",
+          stage: "闸03 恢复强校",
+          badgeTone: "danger",
+          from: "gate-approval",
+          to: "gate-precheck",
+          beamColor: "#c81e3a",
+          packetText: "主管已批，但批次 v1→v2 已冻结！",
+          packetTone: "tone-danger",
+          headline: "③ 恢复前强校立大功！审批挂起期间大衣批次被冻结（v1→v2），当场阻断盲目写入！",
+          explain: "就算独立主管点了同意，唤醒线程前闸 03 也会重查实时状态：发现 BATCH-COAT-DEMO 已变为 inventory_frozen，立即阻断调高预算，防止钱花在断货商品上！",
+          takeaways: ["防「审批空窗期」脏写", "预算保持 500 / 写库 0 次"],
+          apply(s) {
+            s.gates.approval = {pill: "主管已批准", tone: "pass", desc: "SUPERVISOR-ADS 批准通过", nodeState: "is-pass"};
+            s.gates.precheck = {
+              pill: "前提已变阻断!",
+              tone: "block",
+              desc: "批次版本 1→2 且状态变为已冻结，触发 reassess 阻断执行",
+              nodeState: "is-block is-focus",
+            };
+            s.boundary = {
+              pill: "重评 / 澄清",
+              tone: "tone-amber",
+              desc: "已拦停过时审批单执行，通知员工先处理库存冻结再重提预算",
+              nodeState: "is-warn",
+            };
+            s.outputText = "🛑 恢复前强校阻断：库存已在挂起期冻结，预算维持 500（真实写库 0 次）";
+            s.outputState = "is-block is-focus";
+            s.nodeStates = {"gate-approval": "is-pass", "gate-precheck": "is-block is-focus", boundary: "is-warn", output: "is-block"};
+            s.logCount = 12;
+            s.logText = "#012 approval_resume_check → reassess (batch_unavailable)";
+          },
+        });
+        return frames;
+      }
+
+      frames.push({
+        short: "主管批准+强校+网关",
+        stage: "闸03 & 闸04",
+        badgeTone: "success",
+        from: "gate-approval",
+        to: "gate-gateway",
+        beamColor: "#0d8a56",
+        packetText: "主管批准 → 批次v1在售 → 网关交集放行",
+        packetTone: "tone-green",
+        headline: "③ 独立主管批准 → 闸 03 恢复前强校批次仍在售 → 闸 04 权限网关核验交集放行",
+        explain: "SUPERVISOR-ADS 批准唤醒线程；闸 03 核对批次仍是 v1 在售、广告组 active；闸 04 核验 scoped Key 与 Agent ∩ OBO 站点权限全部通过。",
+        takeaways: ["三道闸门接力校验", "准备带幂等键写外部平台"],
+        apply(s) {
+          s.gates.approval = {pill: "主管已批准", tone: "pass", desc: "SUPERVISOR-ADS 独立审批通过", nodeState: "is-pass"};
+          s.gates.precheck = {pill: "强校通过", tone: "pass", desc: "批次 v1 在售且广告组 active 未变", nodeState: "is-pass"};
+          s.gates.gateway = {pill: "交集放行", tone: "pass", desc: "ads:write + demo_shop 交集校验通过", nodeState: "is-pass is-focus"};
+          s.nodeStates = {"gate-profile": "is-pass", "gate-approval": "is-pass", "gate-precheck": "is-pass", "gate-gateway": "is-pass is-focus"};
+          s.logCount = 11;
+          s.logText = "#011 gateway_check → allow (adjust_ad_budget)";
+        },
+      });
+
+      frames.push({
+        short: w.retryWrite ? "幂等重试仅写1次+回读" : "幂等写库+平台回读",
+        stage: "提交 & 回读",
+        badgeTone: "success",
+        from: "gate-gateway",
+        to: "mcp",
+        beamColor: "#0d8a56",
+        packetText: w.retryWrite ? "超时重试命中幂等键 → 仅写1次!" : "预算 500→1200 + 回读一致",
+        packetTone: "tone-green",
+        headline: w.retryWrite
+          ? "④ 模拟网络抖动超时重试：幂等键命中已有回执（不会连扣两次！），平台回读 1200 一致"
+          : "④ 外部平台写入并强制回读核对：日预算 500 → 1200 生效且回读一致",
+        explain: w.retryWrite
+          ? "携带确定性幂等键发起第 2 次重试时，MCP 账本直接返回首次成功回执（deduplicated=true，真实写库仅 1 次），随后 read_ad_group 回读确认预算为 1200。"
+          : "写入完成后不轻信 HTTP 200，立即调用 read_ad_group 独立回读平台账本，确认实际生效预算等于 1200 后才向员工报成功。",
+        takeaways: [w.retryWrite ? "重试去重：真实写入仍为 1 次" : "真实写入 1 次", "回读核对 500 → 1200 一致"],
+        apply(s) {
+          s.gates.approval.nodeState = "is-pass";
+          s.gates.precheck.nodeState = "is-pass";
+          s.gates.gateway.nodeState = "is-pass";
+          s.mcp = {
+            pill: w.retryWrite ? "幂等去重命中" : "写入并回读完成",
+            tone: "tone-green",
+            budget: "1200",
+            budgetBump: true,
+            writes: "1 次",
+            readback: "1200 一致 ✓",
+            nodeState: "is-pass is-focus",
+          };
+          s.outputText = w.retryWrite
+            ? "✅ 日预算已调至 1200（含超时重试幂等去重，实际写库仅 1 次，回读一致）"
+            : "✅ 日预算已从 500 调至 1200，平台回读核对一致（演示假设）";
+          s.outputState = "is-pass is-focus";
+          s.nodeStates = {"gate-gateway": "is-pass", mcp: "is-pass is-focus", output: "is-pass", eventlog: "is-pass"};
+          s.logCount = w.retryWrite ? 15 : 14;
+          s.logText = w.retryWrite
+            ? "#015 mcp_write_receipt (deduplicated=true) + readback_match"
+            : "#014 readback_match → 平台实际日预算 1200";
+        },
+      });
+      return frames;
     }
-    return value.slice(0, 8) + "…" + value.slice(-4);
-  }
 
-  function copyText(text, btn) {
-    const done = () => {
-      btn.textContent = "已复制";
-      setTimeout(() => { btn.textContent = "复制"; }, 1200);
-    };
-    if (globalThis.navigator?.clipboard?.writeText) {
-      globalThis.navigator.clipboard.writeText(text).then(done).catch(() => {});
-      return;
+    if (playbookId === "stock_flow") {
+      const frames = [];
+      frames.push({
+        short: "初始仅锁2个工具",
+        stage: "进入 & 路由",
+        badgeTone: "info",
+        from: "prompt",
+        to: "prefix",
+        beamColor: "#165dff",
+        packetText: "初始挂载 read_sku + check_inventory",
+        packetTone: "tone-blue",
+        headline: "① 内容岗开场核查大衣库存：能力图谱按初始状态仅挂载 2 个只读工具入前缀",
+        explain: "任务初始状态为 inventory_pending，Neo4j 不会把预售规范或跨仓调拨工具提前塞进上下文，初始仅点亮 2 盏绿灯，前缀轻量干净。",
+        takeaways: ["按当前状态最小化挂载 (2/16)", "前缀首次锁定"],
+        apply(s) {
+          s.actor = "投放员工 · STAFF-CAMPAIGN";
+          s.prompt = "“准备推秋冬合成大衣，先帮我核查一下主推批次库存状态”";
+          s.routerLine = "锁定 SKU-COAT-DEMO / BATCH-COAT-DEMO";
+          s.lockedTools = ["read_sku", "check_inventory"];
+          s.routedPill = {text: "初始筛出 2", tone: "tone-green"};
+          s.toolsChip = "2 个初始工具 Schema";
+          s.prefixHash = "3b7a91d4…c110";
+          s.tailSlots = [
+            {key: "免压锚点", val: "目标：核查 BATCH-COAT-DEMO 库存并准备预热", anchor: true, fresh: false},
+          ];
+          s.nodeStates = {prompt: "is-pass", router: "is-pass", neo4j: "is-pass", prefix: "is-pass is-focus"};
+          s.logCount = 5;
+          s.logText = "#005 context_locked → 初始挂载 2 个原子工具";
+        },
+      });
+
+      if (!w.stockFrozen) {
+        frames.push({
+          short: "库存正常零重建",
+          stage: "拿到返回 & 完成",
+          badgeTone: "success",
+          from: "mcp",
+          to: "output",
+          beamColor: "#0d8a56",
+          packetText: "inventory_available → 无需扩边",
+          packetTone: "tone-green",
+          headline: "② MCP 返回库存正常在售：不触发图谱沿边扩展，前缀 0 重建直接完成核查",
+          explain: "当 check_inventory 返回 inventory_available 时，原有工具集已足够，前缀缓存保持 0 次重建，直接输出可正常排期结论。",
+          takeaways: ["前缀重建 0 次", "无多余工具注入"],
+          apply(s) {
+            s.gates.gateway = {pill: "只读放行", tone: "pass", desc: "inventory:read 校验通过", nodeState: "is-pass"};
+            s.mcp = {pill: "库存正常在售", tone: "tone-green", budget: "500", budgetBump: false, writes: "0 次", readback: "在售 ✓", nodeState: "is-pass"};
+            s.outputText = "✅ 批次 BATCH-COAT-DEMO 库存正常在售，前缀 0 重建直接放行排期";
+            s.outputState = "is-pass is-focus";
+            s.nodeStates = {prefix: "is-pass", mcp: "is-pass", output: "is-pass is-focus"};
+            s.logCount = 8;
+            s.logText = "#008 mcp_read → state=inventory_available（无需补挂）";
+          },
+        });
+        return frames;
+      }
+
+      frames.push({
+        short: "发现批次库存已冻结",
+        stage: "状态跃迁",
+        badgeTone: "warning",
+        from: "mcp",
+        to: "neo4j",
+        beamColor: "#d97706",
+        packetText: "返回 inventory_frozen → 触发沿边检索!",
+        packetTone: "tone-amber",
+        headline: "② 意外出现了！MCP 返回主推批次「库存已冻结」，状态跃迁触发 Neo4j 沿边检索",
+        explain: "check_inventory 产出状态变为 inventory_frozen。Harness 捕获状态边变化，自动回查能力图谱 1～2 跳可达的新工具，而不是把全部 16 个工具乱塞进来。",
+        takeaways: ["运行时状态驱动路由", "沿边 1～2 跳受控扩展"],
+        apply(s) {
+          s.gates.gateway = {pill: "只读放行", tone: "pass", desc: "check_inventory 网关通过", nodeState: "is-pass"};
+          s.mcp = {pill: "返回：库存已冻结!", tone: "tone-amber", budget: "500", budgetBump: false, writes: "0 次", readback: "frozen", nodeState: "is-warn"};
+          s.routedPill = {text: "沿边扩展中…", tone: "tone-amber"};
+          s.tailSlots.push({key: "状态突变", val: "BATCH-COAT-DEMO → inventory_frozen", anchor: false, fresh: true});
+          s.nodeStates = {mcp: "is-warn", neo4j: "is-warn is-focus", tail: "is-focus"};
+          s.logCount = 9;
+          s.logText = "#009 capability_expansion → 状态变为 inventory_frozen";
+        },
+      });
+
+      frames.push({
+        short: "补挂2蓝灯+重建前缀1次",
+        stage: "受控重建前缀",
+        badgeTone: "info",
+        from: "neo4j",
+        to: "prefix",
+        beamColor: "#165dff",
+        packetText: "+2 本域只读工具 (重建 1 次) + 1 橙灯待转派",
+        packetTone: "tone-blue",
+        headline: "③ 图谱点亮 2 蓝 1 橙：本域补挂 2 个预售/替代批次工具（受控重建前缀 1 次）",
+        explain: "同属内容域可读的 list_alternative_batches 与 load_presale_guidelines（蓝灯）补挂入前缀，受控触发唯一 1 次前缀重建；而跨供应链域高危写工具 allocate_stock（橙灯）严禁直接塞给内容域！",
+        takeaways: ["补挂 2 工具 / 前缀重建 1 次", "跨域高危写工具不入本域前缀"],
+        apply(s) {
+          s.addedTools = ["list_alternative_batches", "load_presale_guidelines"];
+          s.handoverTools = ["allocate_stock"];
+          s.routedPill = {text: "2锁+2补+1转", tone: "tone-blue"};
+          s.rebuilds = 1;
+          s.toolsChip = "4 个工具 (含补挂 2 个)";
+          s.toolsChipExpanded = true;
+          s.prefixHash = "e82f40a1…77d9";
+          s.hashTag = {text: "↻ 受控重建 1 次", rebuilt: true};
+          s.prefixFlash = "cache-rebuild-flash";
+          s.nodeStates = {neo4j: "is-pass", prefix: "is-warn is-focus"};
+          s.logCount = 11;
+          s.logText = "#011 context_rebuilt → 补挂 2 工具，prefix_rebuild_count=1";
+        },
+      });
+
+      frames.push({
+        short: "查妥替代批次+跨域转派",
+        stage: "跨岗协同交付",
+        badgeTone: "success",
+        from: "loop",
+        to: "boundary",
+        beamColor: "#d97706",
+        packetText: "预售方案就绪 + allocate_stock 交主控转派供应链域",
+        packetTone: "tone-amber",
+        headline: "④ 内容域用新工具查出替代批次与预售规范；跨仓调拨交主控安全转派给供应链域",
+        explain: "内容域自主查到可用替代批次 BATCH-COAT-ALT 并加载预售话术；同时将 allocate_stock（橙灯）作为结构化跨岗建议上交主控，点亮供应链库存域接力处理！",
+        takeaways: ["本域查出替代批次与预售规范", "跨域调拨安全转派供应链岗"],
+        apply(s) {
+          s.prefixFlash = "";
+          s.handoverDomain = "supply_chain";
+          s.loopActivity = "已查得替代批次 BATCH-COAT-ALT 与预售规范，生成跨域调拨转派单";
+          s.boundary = {
+            pill: "转派供应链域",
+            tone: "tone-amber",
+            desc: "allocate_stock 属供应链高危写权限，已交主控转派 supply_chain 域主处理",
+            nodeState: "is-warn is-focus",
+          };
+          s.outputText = "✅ 已输出替代批次 BATCH-COAT-ALT 预售方案 + 供应链跨仓调拨转派单";
+          s.outputState = "is-pass is-focus";
+          s.nodeStates = {loop: "is-pass", boundary: "is-warn is-focus", output: "is-pass is-focus"};
+          s.logCount = 16;
+          s.logText = "#016 handover_to_master → allocate_stock 转派供应链域";
+        },
+      });
+      return frames;
     }
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.className = "sr-only";
-    document.body.append(area);
-    area.select();
-    try { document.execCommand("copy"); done(); } catch {}
-    area.remove();
+
+    // Playbook 4: guard_flow (Profile Gate 01 vs Gateway Gate 04 comparison)
+    const frames = [];
+    if (w.guardCase === "assistant_budget") {
+      frames.push({
+        short: "只读助理提调预算",
+        stage: "请求进入",
+        badgeTone: "info",
+        from: "prompt",
+        to: "gate-profile",
+        beamColor: "#165dff",
+        packetText: "只读助理请求调预算 500→1200",
+        packetTone: "tone-blue",
+        headline: "① 只读助理尝试高危写操作：请求将广告组日预算调高至 1200",
+        explain: "员工身份为 STAFF-ASSISTANT（仅绑只读助理角色，无 ads:write 写权限）。路由阶段能力图谱就已过滤掉写工具，请求来到第一道闸门 Profile 前置检查。",
+        takeaways: ["身份：只读助理", "图谱已预筛掉高危写工具"],
+        apply(s) {
+          s.actor = "只读助理 · STAFF-ASSISTANT";
+          s.prompt = "“帮我把大衣广告组 AD-GROUP-DEMO 日预算直接调到 1200（演示假设）”";
+          s.lockedTools = ["read_ad_group", "read_ad_delivery"];
+          s.routedPill = {text: "仅挂 2 只读", tone: "tone-amber"};
+          s.profileChip = "投放域 Profile (受限)";
+          s.toolsChip = "2 个只读工具 Schema";
+          s.activeDomain = "advertising";
+          s.loopPill = {text: "投放域", tone: "tone-blue"};
+          s.nodeStates = {prompt: "is-pass", neo4j: "is-pass", "gate-profile": "is-focus"};
+          s.logCount = 4;
+          s.logText = "#004 atomic_tools_routed → 写工具未挂载，进入闸 01 检查";
+        },
+      });
+
+      frames.push({
+        short: "闸01当场早拦零打扰",
+        stage: "闸01 早拦降级",
+        badgeTone: "danger",
+        from: "gate-profile",
+        to: "boundary",
+        beamColor: "#c81e3a",
+        packetText: "缺写权限早拦 → 审批挂起 0 次 → 转草稿",
+        packetTone: "tone-danger",
+        headline: "② 闸 01 Profile 当场早拦！根本不进 Approval Gate（0 次审批打扰），直接降级预算草稿",
+        explain: "如果靠审批兜底，无权助理每天会给投放主管发满垃圾审批单！闸 01 在进审批舱前当场拦停（approval_count = 0），交边界 Agent 降级成预算申请草稿卡。",
+        takeaways: ["主管审批打扰 0 次", "省掉无效推理与挂起开销"],
+        apply(s) {
+          s.gates.profile = {
+            pill: "前置早拦!",
+            tone: "block",
+            desc: "缺少 ads:write 写权限，在闸 01 当场截停，不进闸 02 审批舱！",
+            nodeState: "is-block is-focus",
+          };
+          s.gates.approval = {pill: "未进入 (0次)", tone: "", desc: "早拦生效，零垃圾审批单打扰主管", nodeState: "is-dim"};
+          s.gates.precheck.nodeState = "is-dim";
+          s.gates.gateway.nodeState = "is-dim";
+          s.boundary = {
+            pill: "降级申请草稿",
+            tone: "tone-amber",
+            desc: "已为助理生成规范的《预算调整申请草稿》，可转发有权限的投放同事发起",
+            nodeState: "is-warn is-focus",
+          };
+          s.outputText = "📝 已在闸 01 早拦并降级为预算草稿（审批挂起 0 次，外部写库 0 次）";
+          s.outputState = "is-warn is-focus";
+          s.nodeStates = {
+            "gate-profile": "is-block is-focus",
+            "gate-approval": "is-dim",
+            "gate-precheck": "is-dim",
+            "gate-gateway": "is-dim",
+            boundary: "is-warn is-focus",
+            output: "is-warn",
+          };
+          s.logCount = 6;
+          s.logText = "#006 boundary_decision → downgrade (approval_count=0)";
+        },
+      });
+    } else if (w.guardCase === "assistant_kb") {
+      frames.push({
+        short: "只读操作过闸01",
+        stage: "闸01 放行只读",
+        badgeTone: "info",
+        from: "prompt",
+        to: "loop",
+        beamColor: "#165dff",
+        packetText: "读历史素材库 (read_draft)",
+        packetTone: "tone-blue",
+        headline: "① 只读助理请求读取历史素材智库：属于只读动作，通过闸 01 进入域主推理",
+        explain: "list_material_history 风险等级为 read_draft，不触发写权限早拦；但只读就等于谁都能看吗？接下来看闸 04 权限网关的作用。",
+        takeaways: ["只读动作过闸 01", "准备调用多模态素材智库"],
+        apply(s) {
+          s.actor = "只读助理 · STAFF-ASSISTANT";
+          s.prompt = "“调取大衣多模态智库里的 32 条历史投放素材明细”";
+          s.lockedTools = ["read_sku", "list_material_history"];
+          s.routedPill = {text: "挂载只读", tone: "tone-blue"};
+          s.gates.profile = {pill: "只读放行", tone: "pass", desc: "read_draft 动作进入运行时网关细验", nodeState: "is-pass"};
+          s.nodeStates = {prompt: "is-pass", "gate-profile": "is-pass", loop: "is-focus"};
+          s.logCount = 4;
+          s.logText = "#004 profile_check → allow (read_draft)";
+        },
+      });
+
+      frames.push({
+        short: "闸04交集硬拦只读越权",
+        stage: "闸04 交集硬拦",
+        badgeTone: "danger",
+        from: "loop",
+        to: "gate-gateway",
+        beamColor: "#c81e3a",
+        packetText: "Agent有material:read ∩ 助理OBO无此权 = ∅",
+        packetTone: "tone-danger",
+        headline: "② 闸 04 权限网关精准补位：就算内容域 Agent 有权读智库，员工 OBO 没权也照样硬拦！",
+        explain: "防越权核心公式：实际权限 = Agent 作用域 ∩ 发起员工 OBO 令牌。内容域 Agent 有 material:read，但助理本人没有，交集为空，防止借 Agent 绕过企业数据密级！",
+        takeaways: ["只读查询同样必过网关", "防止借 Agent 套取密级资产"],
+        apply(s) {
+          s.gates.gateway = {
+            pill: "交集为空硬拦!",
+            tone: "block",
+            desc: "Agent(含 material:read) ∩ 助理 OBO(缺 material:read) = 空集！",
+            nodeState: "is-block is-focus",
+          };
+          s.boundary = {
+            pill: "拒绝并指引授权",
+            tone: "tone-red",
+            desc: "提示联系主管开通素材智库读取角色，MCP 智库零数据泄露",
+            nodeState: "is-warn",
+          };
+          s.outputText = "🔒 闸 04 权限网关硬拦截：防止低权限账号借高权限 Agent 读取密级素材库";
+          s.outputState = "is-block is-focus";
+          s.nodeStates = {"gate-profile": "is-pass", "gate-gateway": "is-block is-focus", boundary: "is-warn", output: "is-block"};
+          s.logCount = 6;
+          s.logText = "#006 gateway_check → deny (missing material:read in OBO)";
+        },
+      });
+    } else {
+      frames.push({
+        short: "内容员工提跨域调预算",
+        stage: "闸01 职责识别",
+        badgeTone: "warning",
+        from: "prompt",
+        to: "boundary",
+        beamColor: "#d97706",
+        packetText: "内容员工无 ads:write → 跨岗转派投放岗",
+        packetTone: "tone-amber",
+        headline: "① 内容员工顺手提调预算：闸 01 识别跨岗位职责边界，由边界 Agent 生成跨岗转派单",
+        explain: "STAFF-CONTENT 拥有画布写权限（canvas:write），可完整跑通出素材闭环，但无投放预算写权限（ads:write）；系统不粗暴报错，而是拆出投放子任务转派投放域同事协同。",
+        takeaways: ["岗位职责清晰隔离", "边界 Agent 自动跨岗协同"],
+        apply(s) {
+          s.actor = "内容员工 · STAFF-CONTENT";
+          s.prompt = "“素材我做好存画布了，顺便把广告组日预算也改到 1200”";
+          s.lockedTools = ["read_ad_group", "read_ad_delivery"];
+          s.activeDomain = "content";
+          s.handoverDomain = "advertising";
+          s.gates.profile = {pill: "跨岗写拦截", tone: "warn", desc: "内容岗无 ads:write，阻断直接写广告平台", nodeState: "is-warn"};
+          s.boundary = {
+            pill: "跨岗转派 (dispatch)",
+            tone: "tone-amber",
+            desc: "已携带画布 ID 生成结构化投放协同单，转派至投放增长域同事处理",
+            nodeState: "is-warn is-focus",
+          };
+          s.outputText = "📤 画布权限正常；调预算请求已由边界 Agent 打包转派投放岗协同";
+          s.outputState = "is-warn is-focus";
+          s.nodeStates = {prompt: "is-pass", "gate-profile": "is-warn", boundary: "is-warn is-focus", output: "is-warn"};
+          s.logCount = 6;
+          s.logText = "#006 boundary_decision → dispatch (转派投放域)";
+        },
+      });
+    }
+    return frames;
   }
 
-  function hashPill(value) {
-    const copy = button("复制", "copy-btn");
-    copy.title = "复制完整哈希：" + value;
-    copy.addEventListener("click", (event) => {
-      event.stopPropagation();
-      copyText(value, copy);
-    });
-    const pill = element("span", "hash-pill", element("code", "", formatShortHash(value)), copy);
-    pill.title = value;
+  const PLAYBOOKS = [
+    {id: "content_flow", num: "1", title: "跨岗做素材 · 缓存与⑥重做", trace: "composite"},
+    {id: "budget_flow", num: "2", title: "高危调预算 · 审批与幂等", trace: "stale_approval"},
+    {id: "stock_flow", num: "3", title: "库存冻结 · 沿边补挂转派", trace: "inventory_frozen"},
+    {id: "guard_flow", num: "4", title: "越权对比 · 闸01早拦 vs 闸04网关", trace: "assistant_blocked"},
+  ];
+
+  function renderPlaybookTabs() {
+    const wrap = byId("playbook-tabs");
+    wrap.replaceChildren(...PLAYBOOKS.map((pb) => {
+      const tab = btn("", "pb-tab");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(pb.id === state.playbook));
+      tab.append(el("span", "pb-num", pb.num), pb.title);
+      tab.addEventListener("click", () => {
+        state.playbook = pb.id;
+        state.trace = pb.trace;
+        state.phase = "";
+        state.replayIdx = 0;
+        renderPlaybookTabs();
+        renderWhatIfControls();
+        rebuildAndPlay(0, true);
+        if (state.report) renderReportDrawer();
+      });
+      return tab;
+    }));
+  }
+
+  function makeWhatIfPill(label, isActive, toneCls, onClick) {
+    const pill = btn(label, "whatif-pill" + (isActive ? " " + toneCls : ""));
+    pill.setAttribute("aria-pressed", String(isActive));
+    pill.addEventListener("click", onClick);
     return pill;
   }
 
-  function formatScalar(value) {
-    if (isHashLike(value)) return hashPill(value);
-    if (typeof value === "string" && enumLabels[value]) {
-      return element("span", "", enumLabels[value] + " ", element("code", "tool-tag", value));
-    }
-    return element("code", "", value);
-  }
+  function renderWhatIfControls() {
+    const wrap = byId("whatif-controls");
+    const w = state.whatif;
+    const items = [];
 
-  function structured(value) {
-    if (Array.isArray(value)) {
-      if (!value.length) return element("span", "muted", "—");
-      const simple = value.every((item) => item === null || typeof item !== "object");
-      return element(simple ? "div" : "ul", simple ? "inline-list" : "value-list",
-        ...value.map((item) => {
-          if (!simple) return element("li", "", structured(item));
-          if (item === null) return element("code", "tool-tag", "—");
-          if (isHashLike(item)) return hashPill(item);
-          if (typeof item === "string" && enumLabels[item]) {
-            return element("code", "tool-tag", enumLabels[item]);
-          }
-          return element("code", "tool-tag", item);
-        }));
-    }
-    if (isRecord(value)) {
-      if (!Object.keys(value).length) return element("span", "muted", "—");
-      return element("dl", "value-map", ...Object.entries(value).map(([key, item]) =>
-        element("div", "", element("dt", "", names[key] || key), element("dd", "", structured(item)))));
-    }
-    if (typeof value === "boolean") return badge(value ? "success" : "danger", value ? "是" : "否");
-    if (value == null || value === "") return element("span", "muted", "—");
-    return formatScalar(value);
-  }
-
-  function factCard(value) {
-    if (isRecord(value) && value.handle) {
-      return expandable("句柄化长返回 · " + value.summary.row_count + " 行（仅摘要与句柄进上下文）",
-        structured({summary: value.summary, schema: value.schema, sample: value.sample, handle: value.handle}));
-    }
-    return expandable("查看本体事实卡详情", structured(value));
-  }
-
-  function isEmptySlotValue(value) {
-    return value == null || value === "" || (Array.isArray(value) && value.length === 0)
-      || (isRecord(value) && Object.keys(value).length === 0);
-  }
-
-  function slotContent(name, value) {
-    if (name === "免压锚点" && isRecord(value)) {
-      const {"否定约束": negatives, ...base} = value;
-      return element("div", "", structured(base),
-        negatives?.length ? element("p", "negative", "新增否定约束 · " + negatives.join("、")) : null);
-    }
-    if (name === "原子工具 Schema" && Array.isArray(value)) {
-      return element("div", "",
-        element("div", "inline-list", ...value.map((tool) => element("code", "tool-tag", tool.name))),
-        expandable("展开工具入参与出参 Schema", structured(value)));
-    }
-    if (name === "事实卡" && Array.isArray(value) && value.length) {
-      return element("div", "", ...value.map(factCard));
-    }
-    return structured(value);
-  }
-
-  function contextBlocks(context, collapseEmptyTail = false) {
-    const {
-      prefix, tail, prefix_hash: hash, prefix_rebuild_count: rebuilds, baseHash,
-      diffSummary, updatedTailSlots = [],
-    } = context;
-    const updatedSet = new Set(updatedTailSlots);
-
-    function makeSlotRow([name, value], index, isTail) {
-      const isUpdated = isTail && updatedSet.has(name);
-      const cls = "slot" + (name === "免压锚点" ? " anchor" : "") + (isUpdated ? " updated" : "");
-      const labelNode = element("strong", "", name,
-        isUpdated ? element("span", "slot-delta", "本轮更新") : null);
-      return element("li", cls,
-        element("span", "slot-number", String(index + 1).padStart(2, "0")),
-        labelNode, element("div", "slot-content", slotContent(name, value)));
-    }
-
-    const prefixList = element("ol", "slot-list", ...(prefix || []).map((entry, idx) => makeSlotRow(entry, idx, false)));
-
-    let tailContainer;
-    if (collapseEmptyTail && Array.isArray(tail)) {
-      const activeRows = [], emptyRows = [], emptyNames = [];
-      tail.forEach((entry, idx) => {
-        const row = makeSlotRow(entry, idx, true);
-        if (isEmptySlotValue(entry[1]) && entry[0] !== "免压锚点" && entry[0] !== "当次输入") {
-          emptyRows.push(row);
-          emptyNames.push(String(idx + 1).padStart(2, "0") + " " + entry[0]);
-        } else {
-          activeRows.push(row);
-        }
-      });
-      let foldNode = null;
-      if (emptyRows.length) {
-        const closedText = "展开其余 " + emptyRows.length + " 个当前为空的尾部槽位（" + emptyNames.join(" / ") + "）";
-        const openText = "收起其余 " + emptyRows.length + " 个当前为空的尾部槽位";
-        const details = expandable(closedText, element("ol", "slot-list", ...emptyRows));
-        details.addEventListener("toggle", () => {
-          const sum = details.querySelector("summary");
-          if (sum) sum.textContent = details.open ? openText : closedText;
-        });
-        foldNode = element("div", "empty-slots-fold", details);
-      }
-      tailContainer = element("div", "", element("ol", "slot-list", ...activeRows), foldNode);
+    if (state.playbook === "content_flow") {
+      items.push(
+        makeWhatIfPill(
+          (w.negative ? "✓ " : "○ ") + "中途追问「不要提某竞品」",
+          w.negative,
+          "active",
+          () => {
+            w.negative = !w.negative;
+            renderWhatIfControls();
+            rebuildAndPlay(w.negative ? 3 : 2, true);
+          },
+        ),
+        el("span", "whatif-sep"),
+        makeWhatIfPill("🛡️ ⑥ 漏标签→局部重做", w.ruleMode === "repair", "active", () => {
+          w.ruleMode = "repair";
+          renderWhatIfControls();
+          rebuildAndPlay(w.negative ? 4 : 3, true);
+        }),
+        makeWhatIfPill("♾️ 持续违规超限→转草稿", w.ruleMode === "persistent", "active-danger", () => {
+          w.ruleMode = "persistent";
+          state.trace = "persistent_output";
+          if (state.report) renderReportDrawer();
+          renderWhatIfControls();
+          rebuildAndPlay(w.negative ? 4 : 3, true);
+        }),
+        makeWhatIfPill("✨ 3 套一次全过", w.ruleMode === "clean", "active", () => {
+          w.ruleMode = "clean";
+          renderWhatIfControls();
+          rebuildAndPlay(w.negative ? 4 : 3, true);
+        }),
+      );
+    } else if (state.playbook === "budget_flow") {
+      const normalPass = !w.crossSite && !w.staleBatch && w.approvalMode === "self_then_sup";
+      items.push(
+        makeWhatIfPill("✅ 主管批准+回读生效", normalPass, "active", () => {
+          w.crossSite = false;
+          w.staleBatch = false;
+          w.approvalMode = "self_then_sup";
+          renderWhatIfControls();
+          rebuildAndPlay(2, true);
+        }),
+        makeWhatIfPill("🚫 仅本人自审（闸02拒）", !w.crossSite && w.approvalMode === "self_only", "active-danger", () => {
+          w.crossSite = false;
+          w.staleBatch = false;
+          w.approvalMode = "self_only";
+          renderWhatIfControls();
+          rebuildAndPlay(1, false);
+        }),
+        makeWhatIfPill("✕ 主管驳回（转草稿）", !w.crossSite && w.approvalMode === "rejected", "active-warn", () => {
+          w.crossSite = false;
+          w.staleBatch = false;
+          w.approvalMode = "rejected";
+          renderWhatIfControls();
+          rebuildAndPlay(2, false);
+        }),
+        makeWhatIfPill("🧊 审批期批次冻结（闸03拦）", !w.crossSite && w.approvalMode === "self_then_sup" && w.staleBatch, "active-danger", () => {
+          w.crossSite = false;
+          w.approvalMode = "self_then_sup";
+          w.staleBatch = true;
+          renderWhatIfControls();
+          rebuildAndPlay(2, false);
+        }),
+        makeWhatIfPill("🌐 异站员工发起（闸04拦）", w.crossSite, "active-danger", () => {
+          w.crossSite = true;
+          w.staleBatch = false;
+          renderWhatIfControls();
+          rebuildAndPlay(1, false);
+        }),
+        el("span", "whatif-sep"),
+        makeWhatIfPill((w.retryWrite ? "✓ " : "○ ") + "含超时幂等重试", normalPass && w.retryWrite, "active", () => {
+          w.crossSite = false;
+          w.staleBatch = false;
+          w.approvalMode = "self_then_sup";
+          w.retryWrite = !w.retryWrite;
+          renderWhatIfControls();
+          rebuildAndPlay(3, false);
+        }),
+      );
+    } else if (state.playbook === "stock_flow") {
+      items.push(
+        makeWhatIfPill("🧊 返回「库存已冻结」（补挂2工具 + 跨域转派）", w.stockFrozen, "active-warn", () => {
+          w.stockFrozen = true;
+          renderWhatIfControls();
+          rebuildAndPlay(1, true);
+        }),
+        makeWhatIfPill("🟢 返回「库存正常」（0 重建直过）", !w.stockFrozen, "active", () => {
+          w.stockFrozen = false;
+          renderWhatIfControls();
+          rebuildAndPlay(1, true);
+        }),
+      );
     } else {
-      tailContainer = element("ol", "slot-list", ...(tail || []).map((entry, idx) => makeSlotRow(entry, idx, true)));
+      items.push(
+        makeWhatIfPill("🛑 只读助理调预算（闸 01 早拦 · 0 审批打扰）", w.guardCase === "assistant_budget", "active-danger", () => {
+          w.guardCase = "assistant_budget";
+          renderWhatIfControls();
+          rebuildAndPlay(0, true);
+        }),
+        makeWhatIfPill("🔒 只读助理读素材智库（闸 04 交集硬拦）", w.guardCase === "assistant_kb", "active-danger", () => {
+          w.guardCase = "assistant_kb";
+          renderWhatIfControls();
+          rebuildAndPlay(0, true);
+        }),
+        makeWhatIfPill("📤 内容员工顺手调预算（跨岗转派投放域）", w.guardCase === "content_staff_budget", "active-warn", () => {
+          w.guardCase = "content_staff_budget";
+          renderWhatIfControls();
+          rebuildAndPlay(0, true);
+        }),
+      );
     }
 
-    const stability = baseHash && (baseHash === hash ? badge("success", "与初始前缀一致") : badge("info", "沿边重建"));
-    const prefixHeader = element("div", "context-title",
-      element("h4", "", "🔒 前缀锁定区（保缓存）"),
-      badge(rebuilds ? "info" : "success", Number.isInteger(rebuilds) ? "重建 " + rebuilds + " 次" : "重建次数未记录"));
-    const hashes = element("div", "hash-panel",
-      element("div", "inline-list", element("span", "field-label", "前缀哈希"), hashPill(hash), stability),
-      baseHash && baseHash !== hash ? expandable("查看初始前缀哈希", hashPill(baseHash)) : null);
-    const blocks = [];
-    if (diffSummary) {
-      blocks.push(element("div", "diff-banner" + (rebuilds ? " expanded" : ""), diffSummary));
+    wrap.replaceChildren(...items);
+  }
+
+  function computeVisualStateAt(targetIdx) {
+    const visual = makeBaseVisualState();
+    for (let i = 0; i <= targetIdx && i < state.frames.length; i += 1) {
+      state.frames[i].apply(visual);
     }
-    blocks.push(
-      element("section", "context-group", prefixHeader, hashes, prefixList),
-      element("section", "context-group",
-        element("div", "context-title tail-header",
-          element("h4", "", "⚡ 尾部按步追加区（动态变化不破前缀）"),
-          badge("neutral", "共 8 槽位")),
-        tailContainer),
+    return visual;
+  }
+
+  function setPill(elId, text, tone = "") {
+    const node = byId(elId);
+    if (!node) return;
+    node.textContent = text;
+    const base = node.classList.contains("gate-pill") ? "gate-pill" : "mini-pill";
+    node.className = tone ? base + " " + tone : base;
+  }
+
+  function renderToolMatrix(visual) {
+    const matrix = byId("tool-matrix");
+    const tools = allToolsList();
+    const locked = new Set(visual.lockedTools);
+    const added = new Set(visual.addedTools);
+    const handover = new Set(visual.handoverTools);
+
+    matrix.replaceChildren(...tools.map((tool) => {
+      let cls = "tool-dot";
+      let statusLabel = "未挂载（不占上下文前缀）";
+      if (handover.has(tool.name)) {
+        cls += " handover";
+        statusLabel = "跨域高危写 → 交主控转派";
+      } else if (added.has(tool.name)) {
+        cls += " added";
+        statusLabel = "状态跃迁 → 沿边动态补挂";
+      } else if (locked.has(tool.name)) {
+        cls += " locked";
+        statusLabel = "已锁入当前前缀";
+      }
+      const dot = el("span", cls);
+      dot.title = "[" + (SERVER_CN[tool.server] || tool.server) + "] " + tool.name + "（" + tool.label + "）｜" + statusLabel;
+      return dot;
+    }));
+  }
+
+  function applyVisualStateToDOM(visual, frame) {
+    byId("actor-badge").textContent = visual.actor;
+    byId("prompt-text").textContent = visual.prompt;
+    byId("router-status").replaceChildren(
+      "DeepSeek V4.1 Flash",
+      el("span", "sub-line", visual.routerLine),
     );
-    return blocks;
-  }
 
-  function renderPipelineRail(stages) {
-    const iconFor = {success: "✓", info: "●", warning: "!", danger: "✕", neutral: "·"};
-    return element("div", "pipeline-rail", ...stages.map((st, idx) =>
-      element("div", "rail-step " + st.status,
-        element("div", "rail-top",
-          element("span", "rail-num", "0" + (idx + 1)),
-          element("span", "rail-icon", iconFor[st.status] || "·")),
-        element("div", "rail-title", railShortNames[idx] || st.title),
-        element("div", "rail-state", st.label || statusText[st.status]))));
-  }
+    setPill("routed-count-pill", visual.routedPill.text, visual.routedPill.tone);
+    renderToolMatrix(visual);
 
-  function stageList(stages) {
-    return element("ol", "stage-list", ...stages.map((item, index) => element("li", "stage-item",
-      element("span", "stage-index", index + 1),
-      element("div", "stage-content", element("strong", "", item.title),
-        item.message ? element("p", "", item.message) : null,
-        item.details ? expandable("查看校验详情",
-          Array.isArray(item.details) ? structured(item.details.map(({tool, purpose, ...rest}) => ({
-            [tool + " · " + purpose]: rest,
-          }))) : structured(item.details)) : null),
-      badge(item.status, item.label || statusText[item.status]))));
-  }
+    byId("prefix-lock-icon").textContent = visual.rebuilds > 0 ? "🔓" : "🔒";
+    setPill("cache-badge", "重建 " + visual.rebuilds + " 次", visual.rebuilds > 0 ? "tone-amber" : "tone-green");
+    byId("prefix-profile-chip").textContent = visual.profileChip;
+    const toolsChip = byId("prefix-tools-chip");
+    toolsChip.textContent = visual.toolsChip;
+    toolsChip.className = "ctx-chip " + (visual.toolsChipExpanded ? "expanded" : "tools");
+    byId("live-prefix-hash").textContent = visual.prefixHash;
+    const hashTag = byId("hash-state-tag");
+    hashTag.textContent = visual.hashTag.text;
+    hashTag.className = visual.hashTag.rebuilt ? "hash-rebuilt" : "hash-same";
 
-  function materialCards(output) {
-    const issueMap = {
-      COMPLIANCE_LABEL_MISSING: "初稿缺合规标签", FORBIDDEN_TERM: "命中违禁词或否定约束",
-      ONTOLOGY_FACT_MISMATCH: "与商品本体不一致", REQUIRED_FIELD_MISSING: "缺少必填字段",
-      OUTPUT_SCHEMA_INVALID: "结构不合 Schema", MATERIAL_MISSING: "缺少素材", MATERIAL_EXCESS: "数量超出要求",
-    };
-    const cards = output.items.map((item) => {
-      const warning = item.remaining.length > 0;
-      const style = warning ? "warning" : item.retained ? "success" : "info";
-      const stateLabel = warning ? "违规未修复" : item.retained ? "保留原对象" : "仅重跑此套";
-      const mat = item.material || {};
-      const compText = isRecord(mat.composition)
-        ? Object.entries(mat.composition).map(([k, v]) => k + " " + v + "%").join(" · ") : "";
-      const hasLabel = Array.isArray(mat.compliance_labels) && mat.compliance_labels.length > 0;
+    byId("tail-live-slots").replaceChildren(...visual.tailSlots.map((slot) =>
+      el("div", "tail-item" + (slot.anchor ? " anchor-row" : "") + (slot.fresh ? " fresh" : ""),
+        el("span", "tail-key", slot.key),
+        el("span", "tail-val", slot.val))));
 
-      return element("article", "material-card " + style,
-        element("div", "material-top",
-          element("h4", "", "第 " + item.item + " 套"),
-          badge(style, stateLabel)),
-        element("div", "material-preview-title", mat.title || ("素材 " + item.item)),
-        element("div", "material-preview-copy", mat.copy || ""),
-        compText ? element("div", "inline-list",
-          element("code", "tool-tag", compText),
-          badge(hasLabel ? "success" : "danger", hasLabel ? ("✓ " + mat.compliance_labels[0]) : "✕ 缺合规标签")) : null,
-        element("div", "material-meta",
-          item.issues.length ? element("span", "", "经历：" + item.issues.map((i) => issueMap[i.code] || i.code).join("、")
-            + (item.regenerationCount ? " ➔ 重做 " + item.regenerationCount + " 次" : ""))
-            : element("span", "", "经历：初稿一次达标，未重跑"),
-          expandable("查看对象指纹", element("div", "",
-            hashPill(item.currentHash),
-            !item.retained ? element("div", "", element("span", "", "初稿："), hashPill(item.initialHash)) : null))));
+    for (const key of ["profile", "approval", "precheck", "gateway"]) {
+      const g = visual.gates[key];
+      setPill("state-gate-" + key, g.pill, g.tone);
+      byId("desc-gate-" + key).textContent = g.desc;
+    }
+
+    setPill("loop-domain-pill", visual.loopPill.text, visual.loopPill.tone);
+    byId("loop-activity").textContent = visual.loopActivity;
+    for (const tag of byId("domain-roster").querySelectorAll(".dom-tag")) {
+      const dom = tag.dataset.domain;
+      tag.classList.toggle("active", dom === visual.activeDomain);
+      tag.classList.toggle("handover-target", dom === visual.handoverDomain);
+    }
+
+    setPill("boundary-pill", visual.boundary.pill, visual.boundary.tone);
+    byId("boundary-desc").textContent = visual.boundary.desc;
+
+    setPill("mcp-status-pill", visual.mcp.pill, visual.mcp.tone);
+    const budgetNode = byId("live-budget-num");
+    budgetNode.textContent = visual.mcp.budget;
+    budgetNode.classList.toggle("bump", Boolean(visual.mcp.budgetBump));
+    byId("live-write-count").textContent = visual.mcp.writes;
+    byId("live-readback-state").textContent = visual.mcp.readback;
+
+    setPill("handle-pill", visual.handle.pill, visual.handle.tone);
+    byId("handle-desc").textContent = visual.handle.desc;
+
+    setPill("rule-engine-pill", visual.ruleEngine.pill, visual.ruleEngine.tone);
+    visual.ruleEngine.cards.forEach((c, idx) => {
+      const card = byId("mat-card-" + (idx + 1));
+      if (!card) return;
+      card.className = "mat-mini" + (c.cls ? " " + c.cls : "");
+      card.querySelector(".mat-st").textContent = c.st;
+      card.querySelector("small").textContent = c.sub;
     });
-    const summary = output.status === "cleared"
-      ? badge("success", "终检放行 · 可写画布")
-      : badge("warning", "超上限 · 降级草稿转人工");
-    return element("section", "showcase-box",
-      element("div", "showcase-head",
-        element("div", "",
-          element("h4", "", "⑥ 输出拦截规则引擎 · 3 套素材逐套把关结果"),
-          element("code", "", "规则版本 " + output.version + "（源自灰度评测）· 重生成 " + output.rounds + " / " + output.limit + " 轮")),
-        summary),
-      element("div", "item-grid", ...cards));
-  }
 
-  function budgetShowcase(result) {
-    return element("section", "showcase-box",
-      element("div", "showcase-head",
-        element("h4", "", "广告组日预算执行与回读账本"),
-        badge("neutral", "合成演示假设")),
-      element("div", "ledger-grid",
-        element("div", "ledger-cell", element("span", "", "调整前日预算"), element("strong", "", String(result.oldBudget))),
-        element("div", "ledger-cell", element("span", "", "平台实际回读值"), element("strong", "", String(result.finalValue))),
-        element("div", "ledger-cell", element("span", "", "外部实际写入次数"), element("strong", "", result.writes + " 次"))));
-  }
+    byId("output-final-text").textContent = visual.outputText;
+    setPill("log-count-pill", visual.logCount + " 条", "tone-blue");
+    byId("log-latest-text").textContent = visual.logText;
 
-  function sandboxView(result) {
-    const v = result.verdict;
-    const header = element("div", "verdict-header",
-      element("div", "prompt-bubble-row",
-        element("span", "actor-tag", v.actor),
-        element("span", "prompt-bubble", v.promptText)),
-      element("div", "verdict-banner tone-" + v.tone,
-        element("div", "verdict-main",
-          element("h3", "", v.headline),
-          element("p", "", v.explain)),
-        badge(v.tone === "success" ? "success" : v.tone === "warning" ? "warning" : "danger", v.badgeLabel)),
-      renderPipelineRail(result.stages));
-
-    const lockedCount = (result.mounted?.length || 0) - (result.added?.length || 0);
-    const jumpLink = element("a", "jump-link", "查看下方 16 个工具全景图谱 ↓");
-    jumpLink.href = "#capabilities";
-    const graphJump = element("div", "graph-jump-bar",
-      element("div", "inline-list",
-        badge("success", "锁入前缀 " + Math.max(0, lockedCount)),
-        result.added?.length ? badge("info", "沿边补挂 " + result.added.length) : null,
-        result.handovers?.length ? badge("warning", "交主控转派 " + result.handovers.length) : null),
-      jumpLink);
-
-    const col1 = element("div", "result-column",
-      element("div", "panel-title", element("h3", "", "左栏：上下文窗口装配透视"),
-        badge("neutral", result.context.config_version)),
-      ...contextBlocks(result.context, true),
-      graphJump);
-
-    const col2 = element("div", "result-column",
-      element("div", "panel-title", element("h3", "", "右栏：业务产物与 7 关治理明细"),
-        badge("neutral", "Agent 作用域 ∩ 员工 OBO")));
-
-    if (result.output) col2.append(materialCards(result.output));
-    if (result.action === "budget") col2.append(budgetShowcase(result));
-    if (result.boundary) {
-      const {path, reason, message} = result.boundary;
-      col2.append(element("div", "callout warning",
-        element("strong", "", "边界 Agent 善后处置 · " + (enumLabels[path] || path)),
-        message, element("p", "", element("code", "", reason))));
+    // Reset and apply node border/glow states cleanly
+    for (const nodeKey of ALL_NODES) {
+      const domNode = byId("node-" + nodeKey);
+      if (!domNode) continue;
+      domNode.classList.remove("is-focus", "is-pass", "is-warn", "is-block", "is-dim", "cache-hit-flash", "cache-rebuild-flash");
+      const extra = [];
+      if (nodeKey.startsWith("gate-")) {
+        const gState = visual.gates[nodeKey.replace("gate-", "")]?.nodeState;
+        if (gState) extra.push(...gState.split(" "));
+      }
+      if (nodeKey === "boundary" && visual.boundary.nodeState) extra.push(...visual.boundary.nodeState.split(" "));
+      if (nodeKey === "mcp" && visual.mcp.nodeState) extra.push(...visual.mcp.nodeState.split(" "));
+      if (nodeKey === "handle" && visual.handle.nodeState) extra.push(...visual.handle.nodeState.split(" "));
+      if (nodeKey === "rule-engine" && visual.ruleEngine.nodeState) extra.push(...visual.ruleEngine.nodeState.split(" "));
+      if (nodeKey === "output" && visual.outputState) extra.push(...visual.outputState.split(" "));
+      if (nodeKey === "prefix" && visual.prefixFlash) extra.push(visual.prefixFlash);
+      if (visual.nodeStates[nodeKey]) extra.push(...visual.nodeStates[nodeKey].split(" "));
+      for (const cls of extra) {
+        if (cls) domNode.classList.add(cls);
+      }
     }
-    if (result.handovers.length) {
-      col2.append(element("div", "callout warning", element("strong", "", "跨域写操作隔离 · 交主控转派"),
-        ...result.handovers.map((tool) => element("p", "", element("code", "", "handover_to_master"),
-          " · " + tool.name + " ➔ 派发给 " + (domainNames[tool.domain] || tool.domain)))));
+
+    // Update director bar & timeline
+    const total = state.frames.length;
+    byId("frame-counter").textContent = "STEP " + (state.frameIndex + 1) + " / " + total;
+    const stageBadge = byId("frame-stage-badge");
+    stageBadge.className = "badge " + frame.badgeTone;
+    stageBadge.replaceChildren(el("i"), frame.stage);
+    byId("frame-headline").textContent = frame.headline;
+    byId("frame-explain").textContent = frame.explain;
+    byId("frame-takeaway").replaceChildren(
+      ...(frame.takeaways || []).map((t) => el("span", "takeaway-pill", t)),
+    );
+
+    renderTimelineDots();
+    syncGraphHighlight(visual);
+  }
+
+  function renderTimelineDots() {
+    const wrap = byId("step-timeline");
+    wrap.replaceChildren(...state.frames.map((f, idx) => {
+      const toneMap = {danger: "tone-danger", warning: "tone-amber", success: "tone-green"};
+      const stateCls = idx === state.frameIndex
+        ? " current " + (toneMap[f.badgeTone] || "")
+        : idx < state.frameIndex ? " done" : "";
+      const dot = btn("", "step-dot" + stateCls);
+      dot.setAttribute("role", "tab");
+      dot.setAttribute("aria-selected", String(idx === state.frameIndex));
+      dot.append(
+        el("span", "step-dot-num", String(idx + 1).padStart(2, "0")),
+        el("span", "step-dot-label", f.short),
+      );
+      dot.addEventListener("click", () => {
+        pausePlayback();
+        goToFrame(idx, true);
+      });
+      return dot;
+    }));
+  }
+
+  // Geometry & SVG beam path calculation (clones existing SVG path node so no external namespace URL is needed)
+  function nodeRectRelativeToStage(nodeKey) {
+    const stage = byId("stage-canvas");
+    const target = byId("node-" + nodeKey);
+    if (!stage || !target) return null;
+    const sBox = stage.getBoundingClientRect();
+    const tBox = target.getBoundingClientRect();
+    if (!sBox.width || !tBox.width) return null;
+    const left = tBox.left - sBox.left;
+    const top = tBox.top - sBox.top;
+    return {
+      left,
+      top,
+      right: left + tBox.width,
+      bottom: top + tBox.height,
+      cx: left + tBox.width / 2,
+      cy: top + tBox.height / 2,
+      width: tBox.width,
+      height: tBox.height,
+      stageW: sBox.width,
+      stageH: sBox.height,
+    };
+  }
+
+  function computeCurvePath(fromKey, toKey) {
+    const a = nodeRectRelativeToStage(fromKey);
+    const b = nodeRectRelativeToStage(toKey);
+    if (!a || !b) return "";
+    if (fromKey === toKey) {
+      return `M ${a.cx - 24} ${a.top} C ${a.cx - 12} ${a.top - 22}, ${a.cx + 12} ${a.top - 22}, ${a.cx + 24} ${a.top}`;
     }
-    col2.append(stageList(result.stages));
+    const dx = b.cx - a.cx;
+    const dy = b.cy - a.cy;
+    let x1, y1, x2, y2, c1x, c1y, c2x, c2y;
 
-    const cols = element("div", "workbench-columns", col1, col2);
-    byId("sandbox-result").replaceChildren(header, cols);
+    if (Math.abs(dx) > Math.abs(dy) * 0.85) {
+      x1 = dx > 0 ? a.right : a.left;
+      y1 = a.cy;
+      x2 = dx > 0 ? b.left : b.right;
+      y2 = b.cy;
+      const span = (x2 - x1) * 0.48;
+      c1x = x1 + span;
+      c1y = y1;
+      c2x = x2 - span;
+      c2y = y2;
+    } else {
+      x1 = a.cx;
+      y1 = dy > 0 ? a.bottom : a.top;
+      x2 = b.cx;
+      y2 = dy > 0 ? b.top : b.bottom;
+      const span = (y2 - y1) * 0.48;
+      c1x = x1;
+      c1y = y1 + span;
+      c2x = x2;
+      c2y = y2 - span;
+    }
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
   }
 
-  const serverNames = {
-    product_inventory: "商品与库存主数据", multimodal_kb: "多模态智库与素材",
-    customer_canvas: "客户画像与画布资产", external_platform: "外部平台执行",
-  };
-  const domainNames = {content: "内容域", advertising: "投放域", supply_chain: "供应链域"};
-
-  function renderGraph(fixtures, result) {
-    const highlight = new Map();
-    for (const tool of result?.mounted || []) highlight.set(tool.name, ["success", "锁入前缀"]);
-    for (const tool of result?.added || []) highlight.set(tool.name, ["info", "沿边补挂"]);
-    for (const tool of result?.handovers || []) highlight.set(tool.name, ["warning", "交主控转派"]);
-    const groups = Object.entries(fixtures.servers);
-    const count = groups.reduce((total, [, tools]) => total + tools.length, 0);
-    byId("graph-description").textContent = groups.length + " 个共享 MCP Server · " + count + " 个原子工具（挂载高亮随上方沙盒实时联动）";
-    const formatList = (items) => items.map((item) => enumLabels[item] || item).join("、");
-    byId("graph").replaceChildren(...groups.map(([id, tools]) => element("section", "server",
-      element("div", "server-header", element("h3", "", serverNames[id] || id), element("code", "", id)),
-      ...tools.map((tool) => {
-        const [kind, label] = highlight.get(tool.name) || ["neutral", "未挂载"];
-        const riskBadge = badge(riskTones[tool.risk_level] || "neutral", riskNames[tool.risk_level] || tool.risk_level);
-        const cardMeta = element("dl", "value-map",
-          element("div", "", element("dt", "", "作用实体"), element("dd", "", formatList(tool.target_entities))),
-          element("div", "", element("dt", "", "前置状态"), element("dd", "", formatList(tool.precondition_states))),
-          element("div", "", element("dt", "", "产出物"), element("dd", "", formatList(tool.output_states))),
-          element("div", "", element("dt", "", "权限角色"), element("dd", "", formatList(tool.allowed_profiles))),
-          element("div", "", element("dt", "", "风险等级"), element("dd", "", riskBadge)));
-        return element("article", "tool-card " + kind,
-          element("div", "tool-card-top", element("h4", "", tool.name), badge(kind, label)),
-          cardMeta);
-      }))));
+  function drawPassiveWires() {
+    const group = byId("passive-wires");
+    const template = byId("active-beam");
+    if (!group || !template) return;
+    const stage = byId("stage-canvas");
+    const sBox = stage.getBoundingClientRect();
+    const svg = byId("beam-layer");
+    if (sBox.width && sBox.height) {
+      svg.setAttribute("viewBox", `0 0 ${sBox.width} ${sBox.height}`);
+    }
+    const wires = [];
+    for (const [fromKey, toKey] of PASSIVE_EDGES) {
+      const d = computeCurvePath(fromKey, toKey);
+      if (!d) continue;
+      const wire = template.cloneNode(false);
+      wire.removeAttribute("id");
+      wire.setAttribute("class", "passive-wire");
+      wire.setAttribute("d", d);
+      wires.push(wire);
+    }
+    group.replaceChildren(...wires);
   }
 
-  const traceNames = {
-    composite: "跨岗复合请求", inventory_frozen: "库存冻结扩展", assistant_blocked: "助理前置早拦",
-    stale_approval: "恢复前提变更", persistent_output: "输出降级草稿",
-  };
+  let settleTimer = 0;
 
-  const eventText = {
+  function cancelFlightTimers() {
+    if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = 0;
+    }
+    if (state.holdTimer) {
+      clearTimeout(state.holdTimer);
+      state.holdTimer = 0;
+    }
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = 0;
+    }
+  }
+
+  function positionPacket(x, y, stageW, packetText, packetTone, settled = false) {
+    const dot = byId("packet-dot");
+    const halo = byId("packet-halo");
+    const tag = byId("packet-tag");
+    dot.setAttribute("cx", x.toFixed(1));
+    dot.setAttribute("cy", y.toFixed(1));
+    halo.setAttribute("cx", x.toFixed(1));
+    halo.setAttribute("cy", y.toFixed(1));
+    if (packetText && stageW > 0) {
+      tag.hidden = false;
+      tag.textContent = packetText;
+      tag.className = "packet-tag " + (packetTone || "tone-blue") + (settled ? " is-settled" : "");
+      const clampedX = Math.max(96, Math.min(stageW - 96, x));
+      const clampedY = Math.max(36, y);
+      tag.style.left = clampedX.toFixed(1) + "px";
+      tag.style.top = clampedY.toFixed(1) + "px";
+    } else {
+      tag.hidden = true;
+    }
+  }
+
+  function scheduleTagSettle() {
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      settleTimer = 0;
+      const tag = byId("packet-tag");
+      if (tag && !tag.hidden) tag.classList.add("is-settled");
+    }, 650);
+  }
+
+  function animateBeamForFrame(frame, animateFlight = true) {
+    cancelFlightTimers();
+    const stage = byId("stage-canvas");
+    const sBox = stage.getBoundingClientRect();
+    const beam = byId("active-beam");
+    const beamBg = byId("active-beam-bg");
+    stage.style.setProperty("--beam-color", frame.beamColor || "#165dff");
+
+    drawPassiveWires();
+    const d = computeCurvePath(frame.from, frame.to);
+    beam.setAttribute("d", d);
+    beamBg.setAttribute("d", d);
+
+    if (!d || !sBox.width || window.innerWidth <= 1100) {
+      byId("packet-tag").hidden = true;
+      scheduleNextAdvance();
+      return;
+    }
+
+    let totalLen = 0;
+    try {
+      totalLen = beam.getTotalLength();
+    } catch {
+      totalLen = 0;
+    }
+
+    if (!animateFlight || totalLen <= 1) {
+      const endPt = totalLen > 0 ? beam.getPointAtLength(totalLen) : {x: -50, y: -50};
+      positionPacket(endPt.x, endPt.y, sBox.width, frame.packetText, frame.packetTone, true);
+      scheduleNextAdvance();
+      return;
+    }
+
+    const speed = SPEEDS[state.speedIdx];
+    const duration = 950 / speed;
+    const start = performance.now();
+
+    const tick = (now) => {
+      const raw = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - raw) ** 3;
+      const pt = beam.getPointAtLength(eased * totalLen);
+      // Keep floating label anchored near curve midpoint once past 55% so it stays in the inter-column gap during flight, then gently fades out after arrival
+      const tagPt = beam.getPointAtLength(Math.min(eased, 0.54) * totalLen);
+      positionPacket(pt.x, pt.y, sBox.width, frame.packetText, frame.packetTone, false);
+      const tag = byId("packet-tag");
+      if (tag && !tag.hidden) {
+        const clampedX = Math.max(96, Math.min(sBox.width - 96, tagPt.x));
+        const clampedY = Math.max(36, tagPt.y);
+        tag.style.left = clampedX.toFixed(1) + "px";
+        tag.style.top = clampedY.toFixed(1) + "px";
+      }
+      if (raw < 1) {
+        state.rafId = requestAnimationFrame(tick);
+      } else {
+        state.rafId = 0;
+        scheduleTagSettle();
+        scheduleNextAdvance();
+      }
+    };
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  function scheduleNextAdvance() {
+    if (!state.playing) return;
+    const speed = SPEEDS[state.speedIdx];
+    const holdMs = 2300 / speed;
+    state.holdTimer = window.setTimeout(() => {
+      state.holdTimer = 0;
+      if (!state.playing) return;
+      if (state.frameIndex + 1 < state.frames.length) {
+        goToFrame(state.frameIndex + 1, true);
+      } else {
+        // Finished final frame: pause cleanly on final state so user can read or replay
+        pausePlayback();
+      }
+    }, holdMs);
+  }
+
+  function syncPlayButtons() {
+    const playBtn = byId("btn-play");
+    const atEnd = state.frameIndex + 1 >= state.frames.length;
+    if (state.playing) {
+      playBtn.textContent = "⏸ 暂停";
+    } else if (atEnd) {
+      playBtn.textContent = "↻ 重播";
+    } else {
+      playBtn.textContent = "▶ 播放";
+    }
+    byId("btn-prev").disabled = state.frameIndex <= 0;
+    byId("btn-next").disabled = atEnd;
+    byId("btn-speed").textContent = SPEEDS[state.speedIdx] + "x";
+  }
+
+  function pausePlayback() {
+    state.playing = false;
+    if (state.holdTimer) {
+      clearTimeout(state.holdTimer);
+      state.holdTimer = 0;
+    }
+    syncPlayButtons();
+  }
+
+  function startPlayback() {
+    if (state.frameIndex + 1 >= state.frames.length) {
+      state.playing = true;
+      syncPlayButtons();
+      goToFrame(0, true);
+      return;
+    }
+    state.playing = true;
+    syncPlayButtons();
+    scheduleNextAdvance();
+  }
+
+  function goToFrame(index, animateFlight = true) {
+    const clamped = Math.max(0, Math.min(state.frames.length - 1, index));
+    state.frameIndex = clamped;
+    const frame = state.frames[clamped];
+    const visual = computeVisualStateAt(clamped);
+    applyVisualStateToDOM(visual, frame);
+    syncPlayButtons();
+    animateBeamForFrame(frame, animateFlight);
+  }
+
+  function rebuildAndPlay(startIdx = 0, autoPlay = true) {
+    state.frames = buildPlaybookFrames(state.playbook);
+    state.playing = autoPlay;
+    const safeIdx = Math.max(0, Math.min(state.frames.length - 1, startIdx));
+    goToFrame(safeIdx, true);
+  }
+
+  // Bottom collapsible Engineering Drawer (5 Python traces + 16 atomic tools + 12 unit test metrics)
+  const EVENT_SUMMARY = {
     task_config_snapshot: (d) => "固化四层任务配置 " + d.version,
-    entity_linked: (d) => "锁定实体 " + d.target_id,
-    master_dispatch: (d) => "主控派发子任务至 " + (domainNames[d.target_domain] || d.target_domain),
+    entity_linked: (d) => "锁定唯一实体 " + d.target_id,
+    master_dispatch: (d) => "主控派发子任务至 " + (DOMAIN_CN[d.target_domain] || d.target_domain),
     atomic_tools_routed: (d) => "按实体、状态与角色筛出 " + d.tools.length + " 个原子工具",
-    context_locked: (d) => "锁定子任务前缀并装配尾部 · " + d.change,
-    context_updated: (d) => "更新上下文尾部（前缀未变）· " + d.change,
-    context_rebuilt: (d) => "沿边补挂重建前缀 · " + d.change,
-    profile_check: (d) => (d.decision === "allow" ? "Profile 放行 " : "Profile 前置拦截 ") + d.tool,
-    risk_classified: (d) => (riskNames[d.level] || d.level) + " · " + d.tool,
-    gateway_check: (d) => (d.decision === "allow" ? "网关交集放行 " : "网关拒绝 ") + d.tool,
+    context_locked: (d) => "锁定前缀并装配尾部 · " + d.change,
+    context_updated: (d) => "仅追加更新尾部（前缀未变）· " + d.change,
+    context_rebuilt: (d) => "沿边补挂受控重建前缀 · " + d.change,
+    profile_check: (d) => (d.decision === "allow" ? "Profile 放行 " : "Profile 早拦 ") + d.tool,
+    risk_classified: (d) => (RISK_CN[d.level] || d.level) + " · " + d.tool,
+    gateway_check: (d) => (d.decision === "allow" ? "权限网关交集放行 " : "权限网关硬拦 ") + d.tool,
     mcp_read: (d) => "MCP 返回 " + d.tool + " 查询结果",
     mcp_write_receipt: (d) => (d.deduplicated ? "幂等重试命中已有回执 · " : "收到写入回执 · ") + d.tool,
     tool_result_handle: (d) => "长返回转句柄 · " + d.summary.row_count + " 行落临时存储",
     tool_handle_page: (d) => "凭句柄按需分页读取 · 偏移 " + d.offset,
-    capability_expansion: (d) => "状态变为 " + (enumLabels[d.new_state] || d.new_state) + "，沿边筛工具",
-    handover_to_master: (d) => "跨域写工具 " + d.tool + " 交主控转派",
+    capability_expansion: (d) => "状态变为 " + (ENUM_CN[d.new_state] || d.new_state) + "，触发沿边扩展",
+    handover_to_master: (d) => "跨域高危写工具 " + d.tool + " 交主控转派",
     approval_suspended: () => "高危操作 interrupt 挂起并存 Checkpointer",
     approval_decision: (d) => ({approved: "独立主管批准", denied: "本人自审被拒", rejected: "主管驳回"}[d.decision] || d.decision),
-    approval_resume_check: (d) => d.status === "reassess" ? "前提已变，阻断恢复（reassess）" : "批次版本与对象状态强校通过",
-    external_state_changed: (d) => "挂起期间外部状态变为 " + (enumLabels[d.change] || d.change),
+    approval_resume_check: (d) => d.status === "reassess" ? "前提已变，阻断恢复" : "批次版本与状态强校通过",
+    external_state_changed: (d) => "挂起期间外部状态变为 " + (ENUM_CN[d.change] || d.change),
     agent_loop_output: (d) => "生成第 " + d.item_index + " 套素材",
     output_intercepted: (d) => "⑥ 抓出 " + d.issues.length + " 项违规打回",
     agent_loop_regenerated: (d) => "仅局部重跑违规的第 " + d.item_index + " 套",
-    output_cleared: () => "⑥ 终检通过放行",
-    manual_review: () => "重生成达上限，降级草稿转人工",
+    output_cleared: () => "⑥ 终检全部通过放行",
+    manual_review: () => "重生成达上限 2/2，降级人工草稿",
     canvas_withheld: () => "未过终检，拦停画布写入",
-    boundary_decision: (d) => "边界 Agent 善后：" + (enumLabels[d.path] || d.path),
-    readback_match: (d) => "平台回读与预期一致 · " + d.tool,
-    readback_alert: (d) => "平台回读不一致告警 · " + d.tool,
+    boundary_decision: (d) => "边界 Agent 善后：" + (ENUM_CN[d.path] || d.path),
+    readback_match: (d) => "外部回读与预期一致 · " + d.tool,
   };
 
-  function summaryFor(event) {
-    return eventText[event.kind]?.(event.detail) || "记录 " + event.kind + " 事件";
+  function summaryForEvent(ev) {
+    return EVENT_SUMMARY[ev.kind]?.(ev.detail) || ("记录事件 " + ev.kind);
   }
 
-  // Extract key highlight milestones for one-click jump in each trace
-  function buildMilestones(allEvents) {
-    const rules = [
-      {label: "🔒 锁前缀装配", match: (e) => e.kind === "context_locked"},
-      {label: "📦 32行长返回转句柄", match: (e) => e.kind === "tool_result_handle"},
-      {label: "📌 改免压锚点不破缓存", match: (e) => e.kind === "context_updated" && String(e.detail?.change).includes("免压锚点")},
-      {label: "🛡 ⑥ 拦截违规打回", match: (e) => e.kind === "output_intercepted"},
-      {label: "🔧 仅局部重跑第2套", match: (e) => e.kind === "agent_loop_regenerated"},
-      {label: "⏸ 高危挂起审批", match: (e) => e.kind === "approval_suspended"},
-      {label: "🚫 拒绝本人自审", match: (e) => e.kind === "approval_decision" && e.detail?.decision === "denied"},
-      {label: "✅ 幂等重试去重", match: (e) => e.kind === "mcp_write_receipt" && e.detail?.deduplicated === true},
-      {label: "🔀 冻结沿边扩展", match: (e) => e.kind === "capability_expansion"},
-      {label: "📤 跨域调拨转派", match: (e) => e.kind === "handover_to_master"},
-      {label: "🛑 Profile 早拦", match: (e) => e.kind === "profile_check" && e.detail?.decision === "deny"},
-      {label: "⚠️ 前提已变阻断恢复", match: (e) => e.kind === "approval_resume_check" && e.detail?.status === "reassess"},
-      {label: "📝 超上限降级草稿", match: (e) => e.kind === "manual_review"},
+  function buildTraceMilestones(events) {
+    const specs = [
+      {label: "🔒 锁前缀", fn: (e) => e.kind === "context_locked"},
+      {label: "📦 32行转句柄", fn: (e) => e.kind === "tool_result_handle"},
+      {label: "📌 改锚点0重建", fn: (e) => e.kind === "context_updated" && String(e.detail?.change).includes("免压锚点")},
+      {label: "🛡️ ⑥ 拦截打回", fn: (e) => e.kind === "output_intercepted"},
+      {label: "🔧 局部重跑#2", fn: (e) => e.kind === "agent_loop_regenerated"},
+      {label: "🚫 拒本人自审", fn: (e) => e.kind === "approval_decision" && e.detail?.decision === "denied"},
+      {label: "✅ 幂等去重", fn: (e) => e.kind === "mcp_write_receipt" && e.detail?.deduplicated === true},
+      {label: "🔀 冻结沿边扩展", fn: (e) => e.kind === "capability_expansion"},
+      {label: "🛑 Profile早拦", fn: (e) => e.kind === "profile_check" && e.detail?.decision === "deny"},
+      {label: "⚠️ 前提变更阻断", fn: (e) => e.kind === "approval_resume_check" && e.detail?.status === "reassess"},
+      {label: "📝 超限转草稿", fn: (e) => e.kind === "manual_review"},
     ];
-    const items = [];
-    for (const rule of rules) {
-      const found = allEvents.find(rule.match);
-      if (found) items.push({label: rule.label + " #" + found.sequence, sequence: found.sequence});
+    const res = [];
+    for (const sp of specs) {
+      const hit = events.find(sp.fn);
+      if (hit) res.push({label: sp.label + " #" + hit.sequence, seq: hit.sequence});
     }
-    return items;
+    return res;
   }
 
-  const state = {
-    report: null, fixtures: null, sources: {report: null, fixtures: null}, loadErrors: {},
-    trace: "composite", phase: "", index: 0, preset: "composite", branch: "content", request: 0,
-    toggles: {negative: true, stale: false, retry: true},
-  };
-
-  const violationLabels = {
-    COMPLIANCE_LABEL_MISSING: "缺必填合规标签", FORBIDDEN_TERM: "命中违禁词或否定约束",
-    ONTOLOGY_FACT_MISMATCH: "与商品本体不一致", REQUIRED_FIELD_MISSING: "缺少必填字段",
-    OUTPUT_SCHEMA_INVALID: "结构不合 Schema", MATERIAL_MISSING: "缺少素材", MATERIAL_EXCESS: "数量超出要求",
-  };
-
-  function issueTable(issues) {
-    return element("div", "inline-list", ...issues.map((issue) => badge("warning",
-      "第 " + issue.item_index + " 套 · " + (violationLabels[issue.code] || issue.code)
-      + "（" + (names[issue.field] || issue.field) + "）")));
+  function currentReplayEvents() {
+    const all = state.report?.traces?.[state.trace] || [];
+    return state.phase ? all.filter((e) => e.stage === state.phase) : all;
   }
 
-  function traceDetails(event) {
-    const parts = [element("h3", "", "#" + event.sequence + " · " + event.kind),
-      element("p", "", event.stage + "阶段 · " + summaryFor(event))];
-    const {prefix, tail, issues, loop_state: loop, ...rest} = event.detail;
-    if (issues) parts.push(issueTable(issues));
-    if (Array.isArray(prefix) && Array.isArray(tail)) parts.push(...contextBlocks(event.detail, false));
-    parts.push(structured(rest));
-    if (loop) {
-      const {prefix: loopPrefix, tail: loopTail, ...metadata} = loop;
-      const context = Array.isArray(loopPrefix) && Array.isArray(loopTail)
-        ? contextBlocks({...loop, prefix_rebuild_count: event.detail.prefix_rebuild_count ?? "—"}, false) : [];
-      parts.push(expandable("查看 Checkpointer 挂起执行现场", element("div", "", structured(metadata), ...context),
-        "structured-details"));
-    }
-    parts.push(expandable("查看原始事件 JSON", element("pre", "", JSON.stringify(event, null, 2)), "raw"));
-    byId("event-detail").replaceChildren(...parts);
-  }
-
-  function replayEvents() {
-    const events = state.report?.traces[state.trace] || [];
-    return state.phase ? events.filter((event) => event.stage === state.phase) : events;
-  }
-
-  function syncMilestoneActive(currentSeq) {
-    const wrap = byId("trace-milestones");
-    if (!wrap) return;
-    for (const btn of wrap.querySelectorAll(".milestone-btn")) {
-      btn.classList.toggle("active", Number(btn.dataset.seq) === currentSeq);
-    }
-  }
-
-  function renderEventSelection(events, scroll = false) {
-    const current = events[state.index];
-    const list = byId("event-list");
-    Array.from(list.querySelectorAll("button")).forEach((item, index) => {
-      if (index === state.index) item.setAttribute("aria-current", "step");
-      else item.removeAttribute("aria-current");
-    });
-    byId("step-count").textContent = events.length ? (state.index + 1) + " / " + events.length : "0 / 0";
-    byId("prev").disabled = state.index === 0 || !current;
-    byId("next").disabled = state.index + 1 >= events.length || !current;
-    syncMilestoneActive(current?.sequence);
-    if (current) traceDetails(current);
-    else byId("event-detail").replaceChildren(element("p", "empty",
-      state.report ? "当前阶段没有事件。" : "加载 report.json 后可以逐步回放。"));
-    byId("event-detail").scrollTop = 0;
-    if (scroll && current) {
-      const selected = list.querySelector('[aria-current="step"]');
-      if (selected) {
-        const listBox = list.getBoundingClientRect(), itemBox = selected.getBoundingClientRect();
-        if (itemBox.top < listBox.top) list.scrollTop -= listBox.top - itemBox.top;
-        if (itemBox.bottom > listBox.bottom) list.scrollTop += itemBox.bottom - listBox.bottom;
-      }
-    }
-  }
-
-  function renderMilestones() {
-    const wrap = byId("trace-milestones");
-    if (!wrap) return;
-    const allEvents = state.report?.traces[state.trace] || [];
-    const milestones = buildMilestones(allEvents);
-    if (!milestones.length) {
-      wrap.hidden = true;
+  function renderReplayDetail(ev) {
+    const box = byId("event-detail");
+    if (!ev) {
+      box.replaceChildren(el("p", "muted", state.report ? "当前过滤条件下无事件。" : "等待加载 report.json…"));
       return;
     }
-    wrap.hidden = false;
-    wrap.replaceChildren(
-      element("span", "milestone-label", "✨ 关键看点直达："),
-      ...milestones.map((m) => {
-        const btn = button(m.label, "milestone-btn");
-        btn.dataset.seq = String(m.sequence);
-        btn.addEventListener("click", () => {
-          if (state.phase) {
-            state.phase = "";
-            byId("phase").value = "";
-            const hint = byId("phase-hint");
-            if (hint) hint.hidden = true;
-            renderReplay();
-          }
-          const events = replayEvents();
-          const targetIdx = events.findIndex((e) => e.sequence === m.sequence);
-          if (targetIdx >= 0) {
-            state.index = targetIdx;
-            renderEventSelection(events, true);
-          }
-        });
-        return btn;
-      }),
+    const kvRows = Object.entries(ev.detail || {}).slice(0, 12).map(([k, v]) => {
+      const formatted = typeof v === "string"
+        ? (ENUM_CN[v] || v)
+        : JSON.stringify(v);
+      return el("div", "", el("dt", "", k), el("dd", "mono", formatted));
+    });
+    const rawDetails = el("details", "raw",
+      el("summary", "", "查看原始事件 JSON"),
+      el("pre", "", JSON.stringify(ev, null, 2)),
+    );
+    box.replaceChildren(
+      el("h4", "", "#" + ev.sequence + " · " + ev.kind),
+      el("p", "", ev.stage + "阶段 — " + summaryForEvent(ev)),
+      el("dl", "value-map", ...kvRows),
+      rawDetails,
     );
   }
 
-  function renderReplay() {
-    const events = replayEvents();
+  function renderReplayList() {
+    const events = currentReplayEvents();
+    if (state.replayIdx >= events.length) state.replayIdx = 0;
     const list = byId("event-list");
-    list.replaceChildren(...events.map((event, index) => {
-      const node = button("", "event-button");
-      node.append(element("span", "event-seq", String(event.sequence).padStart(3, "0")),
-        element("span", "",
-          element("span", "event-meta", badge("neutral", event.stage), element("code", "", event.kind)),
-          element("span", "event-copy", summaryFor(event))));
-      node.addEventListener("click", () => {
-        state.index = index;
-        renderEventSelection(events);
-      });
-      return element("li", "", node);
-    }));
-    list.scrollTop = 0;
-    renderEventSelection(events);
-  }
-
-  const phaseOrder = ["", "进入", "路由", "调工具前", "拿到工具返回", "输出前", "提交"];
-
-  function updatePhaseOptions(id) {
-    const events = state.report?.traces[id] || [];
-    const counts = new Map();
-    for (const event of events) counts.set(event.stage, (counts.get(event.stage) || 0) + 1);
-    const select = byId("phase");
-    const hint = byId("phase-hint");
-    let resetMessage = "";
-    if (state.phase && !counts.get(state.phase)) {
-      resetMessage = "当前 Trace 无「" + state.phase + "」阶段事件，已自动切回全部";
-      state.phase = "";
-    }
-    Array.from(select.options).forEach((option, idx) => {
-      const phaseName = phaseOrder[idx] ?? option.value;
-      option.value = phaseName;
-      const count = phaseName ? (counts.get(phaseName) || 0) : events.length;
-      option.textContent = (phaseName || "全部") + " (" + count + ")";
-      option.disabled = Boolean(phaseName && count === 0);
-    });
-    select.value = state.phase;
-    if (hint) {
-      hint.textContent = resetMessage;
-      hint.hidden = !resetMessage;
-    }
-  }
-
-  function changeTrace(id, focus = false) {
-    state.trace = id;
-    state.index = 0;
-    for (const tab of byId("trace-tabs").querySelectorAll('[role="tab"]')) {
-      const selected = tab.dataset.trace === id;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected) {
-        byId("trace-panel").setAttribute("aria-labelledby", tab.id);
-        if (focus) tab.focus();
-      }
-    }
-    updatePhaseOptions(id);
-    renderMilestones();
-    renderReplay();
-  }
-
-  function splitMetricTitle(raw) {
-    const match = raw.match(/^(.*?)（([^）]+)）$/);
-    if (!match) return {title: raw, note: ""};
-    const note = match[2].replace("预算为合成演示假设", "合成演示假设");
-    return {title: match[1], note};
-  }
-
-  function renderReport() {
-    const report = state.report;
-    byId("metrics").replaceChildren(...(report ? report.readme_metrics.map((row) => {
-      const {title, note} = splitMetricTitle(row.metric);
-      return element("article", "metric",
-        element("div", "metric-head",
-          element("div", "metric-name", title),
-          note ? element("span", "metric-note", note) : null),
-        element("strong", "metric-value", row.value));
-    }) : [element("p", "empty", "加载 report.json 后显示真实运行指标。")]));
-    const ids = Object.keys(traceNames).filter((id) => report?.traces[id]);
-    byId("phase").disabled = !ids.length;
-    byId("trace-tabs").replaceChildren(...ids.map((id) => {
-      const count = report?.traces[id]?.length || 0;
-      const tab = button(traceNames[id], "chip");
-      tab.append(element("code", "", count + "步"));
-      tab.id = "trace-" + id;
-      tab.dataset.trace = id;
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-controls", "trace-panel");
-      tab.addEventListener("click", () => changeTrace(id));
-      tab.addEventListener("keydown", (event) => {
-        const current = ids.indexOf(id);
-        const target = {ArrowLeft: (current + ids.length - 1) % ids.length,
-          ArrowRight: (current + 1) % ids.length, Home: 0, End: ids.length - 1}[event.key];
-        if (target === undefined) return;
-        event.preventDefault();
-        changeTrace(ids[target], true);
-      });
-      return tab;
-    }));
-    changeTrace(ids.includes(state.trace) ? state.trace : ids[0]);
-  }
-
-  function step(delta) {
-    const events = replayEvents();
-    const next = state.index + delta;
-    if (next < 0 || next >= events.length) return;
-    state.index = next;
-    renderEventSelection(events, true);
-  }
-
-  const presets = {
-    composite: {
-      index: "故事 01", tag: "缓存锁定 + 局部修复", tagTone: "success",
-      label: "跨岗做素材与高危调预算",
-      quote: "“出 3 套大衣素材（别提某竞品），并把日预算从 500 调到 1200”",
-      branches: {
-        content: {label: "支线 A · 内容域出素材（漏标签局部重做）", action: "content", negative: true, contentMode: "repair"},
-        budget: {label: "支线 B · 投放域调预算（主管审批 + 幂等重试）", action: "budget", approval: "supervisor", retry: true},
-      },
-    },
-    inventory_frozen: {
-      index: "故事 02", tag: "沿边补挂 + 跨域隔离", tagTone: "info",
-      label: "查出库存冻结动态扩展工具",
-      quote: "“看一下这批大衣现在能不能投？” ➔ 返回库存已冻结",
-      action: "stock", stockMode: "frozen",
-    },
-    assistant_blocked: {
-      index: "故事 03", tag: "第一关早拦转草稿", tagTone: "warning",
-      label: "只读助理越权调预算被早拦",
-      quote: "助理申请调高预算 ➔ Profile 当场拦截转草稿，0 次打扰主管",
-      action: "budget", staff: "STAFF-ASSISTANT",
-    },
-    fallbacks: {
-      index: "故事 04", tag: "防状态错位与死循环", tagTone: "danger",
-      label: "挂起期间改版阻断 & 违规降级",
-      quote: "审批等待时批次突然冻结，或素材持续违规达上限怎么兜底？",
-      branches: {
-        budget: {label: "兜底 A · 挂起期间批次冻结（恢复强校阻断）", action: "budget", stale: true},
-        content: {label: "兜底 B · 持续违规达上限（自动降级人工草稿）", action: "content", contentMode: "persistent"},
-      },
-    },
-  };
-  const defaults = {
-    staff: "STAFF-CAMPAIGN", action: "content", negative: false, contentMode: "repair",
-    stockMode: "normal", approval: "supervisor", stale: false, retry: false,
-  };
-  const fields = {staff: "actor", action: "action", negative: "negative", contentMode: "content-mode",
-    stockMode: "stock-mode", approval: "approval-mode", stale: "stale", retry: "retry"};
-
-  function syncSegPills() {
-    for (const [selectId, groupId] of [["actor", "actor-pills"], ["action", "action-pills"]]) {
-      const current = byId(selectId)?.value;
-      const group = byId(groupId);
-      if (!group) continue;
-      for (const btn of group.querySelectorAll(".seg-btn")) {
-        btn.setAttribute("aria-checked", String(btn.dataset.value === current));
-      }
-    }
-  }
-
-  function syncPresetControls() {
-    for (const node of byId("presets").querySelectorAll(".story-card")) {
-      node.setAttribute("aria-pressed", String(node.dataset.preset === state.preset));
-    }
-    const branches = presets[state.preset]?.branches;
-    byId("branches").hidden = !branches;
-    byId("branch-buttons").replaceChildren(...Object.entries(branches || {}).map(([id, branch]) => {
-      const node = button(branch.label, "chip");
-      node.setAttribute("aria-pressed", String(id === state.branch));
-      node.addEventListener("click", () => applyPreset(state.preset, id, true));
-      return node;
-    }));
-    syncSegPills();
-  }
-
-  function applyPreset(id, branch, focusBranch = false) {
-    const preset = presets[id];
-    const chosen = branch || Object.keys(preset.branches || {})[0];
-    const values = {...defaults, ...(chosen ? preset.branches[chosen] : preset)};
-    state.preset = id;
-    state.branch = chosen;
-    state.toggles = {
-      negative: Boolean(values.negative),
-      stale: Boolean(values.stale),
-      retry: Boolean(values.retry),
-    };
-    for (const [key, field] of Object.entries(fields)) {
-      const node = byId(field);
-      if (node.type === "checkbox") node.checked = values[key];
-      else node.value = values[key];
-    }
-    syncPresetControls();
-    if (focusBranch) byId("branch-buttons").querySelector('[aria-pressed="true"]')?.focus();
-    updateSandbox();
-  }
-
-  function syncCheckbox(id, key, allowed) {
-    const node = byId(id);
-    node.disabled = !allowed;
-    node.checked = allowed ? Boolean(state.toggles[key]) : false;
-    return node.checked;
-  }
-
-  function readControls(fixtures) {
-    const input = Object.fromEntries(Object.entries(fields).map(([key, id]) => {
-      const node = byId(id);
-      return [key, node.type === "checkbox" ? node.checked : node.value];
-    }));
-    for (const action of Object.keys(actionInfo)) {
-      const group = byId("options-" + action);
-      group.hidden = action !== input.action;
-      group.querySelectorAll("select, input").forEach((node) => { node.disabled = group.hidden; });
-    }
-    const {profile, tool} = actionInfo[input.action];
-    const toolManifest = Object.values(fixtures.servers).flat().find((entry) => entry.name === tool);
-    const grants = employeeGrants(fixtures, input.staff);
-    const employeeSites = fixtures.employees[input.staff]?.sites || [];
-    const sameSite = employeeSites.includes(fixtures.ontology.products[fixtures.demo.sku_id].site);
-    const canWriteBudget = input.action === "budget"
-      && !profileReason(toolManifest, profile, fixtures.agent_profiles[profile], grants);
-    if (input.action === "budget") {
-      byId("approval-mode").disabled = !canWriteBudget || !sameSite;
-      const canStale = canWriteBudget && sameSite && input.approval === "supervisor";
-      input.stale = syncCheckbox("stale", "stale", canStale);
-      const canRetry = canStale && !input.stale;
-      input.retry = syncCheckbox("retry", "retry", canRetry);
-    }
-    const canReadHistory = sameSite && grants.has("product:read") && grants.has("material:read");
-    if (input.action === "content") {
-      byId("content-mode").disabled = !canReadHistory;
-      input.negative = syncCheckbox("negative", "negative", canReadHistory);
-    }
-    const hint = byId("control-hint");
-    hint.textContent = !sameSite
-      ? "当前身份属于其他站点（demo_other_shop），将在权限网关 OBO 站点校验阶段被硬拦截。"
-      : input.action === "budget" && !canWriteBudget
-        ? "当前身份缺少预算写权限，已在 Profile 第一关拦截并降级草稿，后续审批与重试开关自动关闭。"
-        : input.action === "content" && !canReadHistory
-          ? "当前身份未获素材智库读取权限，已在权限网关交集校验阶段被拦截，生成扰动开关自动关闭。"
-          : input.action === "content" && !grants.has("canvas:write")
-            ? "当前身份可读取素材并过 ⑥ 检查，但缺少 Canvas 写权限，将在 Profile 阶段拦截。"
-            : input.action === "budget" && byId("retry").disabled
-              ? "提示：只有在「投放主管批准」且未勾选「批次冻结改版」时，才会走到外部写入与超时幂等重试环节。" : "";
-    hint.hidden = !hint.textContent;
-    syncSegPills();
-    return input;
-  }
-
-  async function updateSandbox() {
-    const request = ++state.request;
-    const region = byId("sandbox-result");
-    const fixtures = state.fixtures;
-    if (!fixtures) return;
-    region.setAttribute("aria-busy", "true");
-    try {
-      const result = await simulate(fixtures, readControls(fixtures));
-      if (request !== state.request) return;
-      sandboxView(result);
-      renderGraph(fixtures, result);
-    } catch {
-      if (request !== state.request) return;
-      region.replaceChildren(element("p", "empty", "无法演算，请加载与当前 Demo 配套的合成配置。"));
-      renderGraph(fixtures);
-    } finally {
-      if (request === state.request) region.setAttribute("aria-busy", "false");
-    }
-  }
-
-  function renderSegmentedButtons(containerId, selectId, options) {
-    const select = byId(selectId);
-    const group = byId(containerId);
-    select.replaceChildren(...options.map(([title, , val]) => new Option(title, val)));
-    if (!group) return;
-    group.replaceChildren(...options.map(([title, subtitle, val]) => {
-      const btn = button("", "seg-btn");
-      btn.setAttribute("role", "radio");
-      btn.dataset.value = val;
-      btn.append(element("strong", "", title), element("small", "", subtitle));
-      btn.addEventListener("click", () => {
-        if (select.disabled) return;
-        select.value = val;
-        select.dispatchEvent(new Event("change", {bubbles: true}));
-      });
-      return btn;
-    }));
-  }
-
-  function setupSandbox() {
-    const fixtures = state.fixtures;
-    byId("sandbox-fields").disabled = !fixtures;
-    if (!fixtures) {
-      byId("presets").replaceChildren();
-      byId("branches").hidden = true;
-      byId("sandbox-result").setAttribute("aria-busy", "false");
-      byId("sandbox-result").replaceChildren(element("p", "empty", "加载 synthetic_fixtures.json 后可实时演算。"));
-      byId("graph").replaceChildren(element("p", "empty", "加载 synthetic_fixtures.json 后显示原子工具。"));
-      return;
-    }
-    const demo = fixtures.demo;
-    const oldBudget = fixtures.ontology.ad_groups[demo.group_id].daily_budget;
-
-    const actorOpts = [
-      ["投放员工", "本站全读写 · STAFF-CAMPAIGN", "STAFF-CAMPAIGN"],
-      ["内容员工", "可写画布 / 无调预算权", "STAFF-CONTENT"],
-      ["只读助理", "无写权 / 缺素材库权", "STAFF-ASSISTANT"],
-    ];
-    if (fixtures.employees["STAFF-OTHER-SITE"]) {
-      actorOpts.push(["异站员工", "过 Profile / 网关站点隔离", "STAFF-OTHER-SITE"]);
-    }
-    renderSegmentedButtons("actor-pills", "actor", actorOpts.filter(([, , id]) => fixtures.employees[id]));
-
-    const actionOpts = [
-      ["出 " + demo.requested_material_count + " 套大衣素材", "内容域 · 缓存与 ⑥ 局部重做", "content"],
-      ["查大衣库存状态", "内容域 · 冻结沿边扩展", "stock"],
-      ["调日预算 " + oldBudget + " → " + demo.desired_daily_budget, "投放域 · 高危审批与幂等", "budget"],
-    ];
-    renderSegmentedButtons("action-pills", "action", actionOpts);
-
-    byId("negative").nextElementSibling.textContent = "中途追一句「" + demo.negative_constraint + "」（测试前缀缓存）";
-
-    byId("presets").replaceChildren(...Object.entries(presets).map(([id, preset]) => {
-      const card = button("", "story-card");
-      card.dataset.preset = id;
-      card.append(
-        element("div", "story-top",
-          element("span", "story-index", preset.index),
-          badge(preset.tagTone, preset.tag)),
-        element("h3", "", preset.label),
-        element("p", "story-quote", preset.quote),
+    list.replaceChildren(...events.map((ev, idx) => {
+      const b = btn("", "event-button");
+      if (idx === state.replayIdx) b.setAttribute("aria-current", "step");
+      b.append(
+        el("span", "event-seq", String(ev.sequence).padStart(3, "0")),
+        el("span", "",
+          el("span", "event-meta", makeBadge("neutral", ev.stage), el("code", "", ev.kind)),
+          el("span", "event-copy", summaryForEvent(ev))),
       );
-      card.addEventListener("click", () => applyPreset(id));
-      return card;
+      b.addEventListener("click", () => {
+        state.replayIdx = idx;
+        renderReplayList();
+      });
+      return el("li", "", b);
     }));
-    applyPreset(presets[state.preset] ? state.preset : "composite", state.branch);
+    const current = events[state.replayIdx];
+    byId("step-count").textContent = events.length ? (state.replayIdx + 1) + " / " + events.length : "0 / 0";
+    byId("prev").disabled = !events.length || state.replayIdx <= 0;
+    byId("next").disabled = !events.length || state.replayIdx + 1 >= events.length;
+    renderReplayDetail(current);
+
+    const mWrap = byId("trace-milestones");
+    for (const mBtn of mWrap.querySelectorAll(".milestone-btn")) {
+      mBtn.classList.toggle("active", Number(mBtn.dataset.seq) === current?.sequence);
+    }
   }
 
+  function renderReportDrawer() {
+    const report = state.report;
+    if (!report) return;
+
+    // 1. Trace tabs
+    const tabsWrap = byId("trace-tabs");
+    tabsWrap.replaceChildren(...Object.entries(TRACE_NAMES).map(([id, label]) => {
+      const c = btn(label, "chip");
+      c.setAttribute("role", "tab");
+      c.setAttribute("aria-selected", String(id === state.trace));
+      c.addEventListener("click", () => {
+        state.trace = id;
+        state.phase = "";
+        byId("phase").value = "";
+        state.replayIdx = 0;
+        renderReportDrawer();
+      });
+      return c;
+    }));
+
+    // 2. Milestones
+    const allEvents = report.traces?.[state.trace] || [];
+    const milestones = buildTraceMilestones(allEvents);
+    const mWrap = byId("trace-milestones");
+    mWrap.hidden = !milestones.length;
+    mWrap.replaceChildren(
+      el("span", "milestone-label", "✨ 关键事件直达："),
+      ...milestones.map((m) => {
+        const b = btn(m.label, "milestone-btn");
+        b.dataset.seq = String(m.seq);
+        b.addEventListener("click", () => {
+          state.phase = "";
+          byId("phase").value = "";
+          const idx = allEvents.findIndex((e) => e.sequence === m.seq);
+          if (idx >= 0) {
+            state.replayIdx = idx;
+            renderReplayList();
+          }
+        });
+        return b;
+      }),
+    );
+
+    byId("phase").disabled = false;
+    renderReplayList();
+
+    // 3. 12 Unit test metrics
+    byId("metrics").replaceChildren(...(report.readme_metrics || []).map((row) => {
+      const cleanName = row.metric.replace(/（.*?）/g, "");
+      const hasNote = row.metric.includes("合成演示假设");
+      return el("article", "metric",
+        el("span", "metric-name", cleanName),
+        hasNote ? el("span", "metric-note", "合成演示假设") : null,
+        el("strong", "metric-value", row.value));
+    }));
+  }
+
+  function syncGraphHighlight(visual) {
+    if (!state.fixtures?.servers) return;
+    const highlight = new Map();
+    for (const name of visual.lockedTools || []) highlight.set(name, ["success", "锁入前缀"]);
+    for (const name of visual.addedTools || []) highlight.set(name, ["info", "沿边补挂"]);
+    for (const name of visual.handoverTools || []) highlight.set(name, ["warning", "交主控转派"]);
+
+    const groups = Object.entries(state.fixtures.servers);
+    const count = groups.reduce((n, [, list]) => n + list.length, 0);
+    byId("graph-description").textContent = groups.length + " 个共享 MCP Server · " + count + " 个原子工具（与上方动画实时同步高亮）";
+    const fmt = (arr) => arr.map((x) => ENUM_CN[x] || x).join("、");
+    byId("graph").replaceChildren(...groups.map(([srvId, tools]) =>
+      el("section", "server",
+        el("div", "server-header", el("h4", "", SERVER_CN[srvId] || srvId), el("code", "", srvId)),
+        ...tools.map((tool) => {
+          const [tone, tagText] = highlight.get(tool.name) || ["neutral", "未挂载"];
+          return el("article", "tool-card " + tone,
+            el("div", "tool-card-top", el("strong", "mono", tool.name), makeBadge(tone, tagText)),
+            el("dl", "value-map",
+              el("div", "", el("dt", "", "作用实体"), el("dd", "", fmt(tool.target_entities))),
+              el("div", "", el("dt", "", "前置状态"), el("dd", "", fmt(tool.precondition_states))),
+              el("div", "", el("dt", "", "风险等级"), el("dd", "", RISK_CN[tool.risk_level] || tool.risk_level))));
+        }))));
+  }
+
+  // Data validation & loading (maintains unit test compatibility)
   const validate = {
-    report: (data) => isRecord(data) && Array.isArray(data.readme_metrics)
-      && data.readme_metrics.every((row) => isRecord(row) && typeof row.metric === "string" && typeof row.value === "string")
-      && isRecord(data.traces) && Object.keys(traceNames).every((id) => Array.isArray(data.traces[id])
-        && data.traces[id].every((event) => isRecord(event) && event.trace_id === id
-          && typeof event.kind === "string" && isRecord(event.detail))),
-    fixtures: (data) => isRecord(data) && ["config", "demo", "ontology", "servers", "agent_profiles",
-      "obo_roles", "employees", "output_rules"].every((key) => isRecord(data[key]))
-      && data.assumption === assumptions
-      && Boolean(data.ontology.products?.[data.demo.sku_id] && data.ontology.ad_groups?.[data.demo.group_id]
-        && data.ontology.batches?.[data.demo.batch_id] && data.employees["STAFF-CAMPAIGN"]
-        && data.employees["STAFF-ASSISTANT"]),
+    report: (d) => isRecord(d) && Array.isArray(d.readme_metrics) && isRecord(d.traces),
+    fixtures: (d) => isRecord(d) && isRecord(d.servers) && d.assumption === ASSUMPTION,
   };
 
-  function renderSource() {
-    const {report, fixtures, sources, loadErrors} = state;
-    const missing = [];
-    if (!report) missing.push("results/report.json");
-    if (!fixtures) missing.push("data/synthetic_fixtures.json");
-    const error = Object.values(loadErrors).filter(Boolean).join(" ");
+  function updateSourceStatus() {
     const status = byId("source-status");
-    status.className = "badge " + (missing.length ? "warning" : "success");
-    const sourceLabel = missing.length
-      ? ("等待数据：" + missing.join(" / "))
-      : ("数据就绪 · 报告" + sources.report + " / 配置" + sources.fixtures);
-    status.replaceChildren(element("i"), sourceLabel);
-    byId("data-message").hidden = !missing.length && !error;
-    byId("upload-fixtures").hidden = Boolean(fixtures && !loadErrors.fixtures);
-    const action = location.protocol === "file:"
-      ? "直接打开文件时，浏览器可能拦截自动读取。可手动选择本地 JSON，或运行 make serve。"
-      : "请先运行 make demo 生成报告，再刷新页面，或手动选择本地文件。";
-    byId("load-hint").textContent = [error, missing.length ? "等待读取 " + missing.join(" 和 ") + "。 " + action : ""]
-      .filter(Boolean).join(" ");
+    const ok = Boolean(state.report && state.fixtures);
+    const errText = Object.values(state.loadErrors).filter(Boolean).join(" ");
+    status.className = "status-dot " + (ok ? "ok" : "warn");
+    status.replaceChildren(el("i"), ok ? "本地数据已同步" : "内置演示就绪（可加载 JSON）");
+    byId("data-message").hidden = !errText;
+    byId("load-hint").textContent = errText;
   }
 
-  async function acceptFile(kind, file) {
+  async function acceptUploadedFile(kind, file) {
     if (!file) return;
     try {
-      const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
-      if (!validate[kind](data)) throw new Error("文件结构与当前 Demo 不符。");
-      state[kind] = data;
+      const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      if (!validate[kind](parsed)) throw new Error("invalid");
+      state[kind] = parsed;
       state.sources[kind] = "手动加载";
       state.loadErrors[kind] = "";
-      if (kind === "report") renderReport();
-      else setupSandbox();
+      if (kind === "report") renderReportDrawer();
+      const visual = computeVisualStateAt(state.frameIndex);
+      applyVisualStateToDOM(visual, state.frames[state.frameIndex]);
     } catch {
-      state.loadErrors[kind] = "无法读取所选" + (kind === "report" ? "报告" : "配置") + "，请选择此 Demo 的 JSON 文件。";
+      state.loadErrors[kind] = "所选文件不是当前 Demo 配套的 " + (kind === "report" ? "report.json" : "synthetic_fixtures.json") + "。";
     }
-    renderSource();
+    updateSourceStatus();
   }
 
-  async function fetchData(kind) {
+  async function fetchJsonData(kind) {
     try {
-      const response = kind === "report"
+      const res = kind === "report"
         ? await fetch("../results/report.json", {cache: "no-store"})
         : await fetch("../data/synthetic_fixtures.json", {cache: "no-store"});
-      if (!response.ok) return;
-      const data = await response.json();
-      if (!state[kind] && validate[kind](data)) {
+      if (!res.ok) return;
+      const data = await res.json();
+      if (validate[kind](data)) {
         state[kind] = data;
-        state.sources[kind] = "已加载";
-        if (kind === "report") renderReport();
-        else setupSandbox();
+        state.sources[kind] = "自动加载";
+        if (kind === "report") renderReportDrawer();
       }
     } catch {
-      // File picker fallback remains available when opened directly from disk.
+      // Built-in interactive theater still works seamlessly on direct file opens
     }
   }
 
-  function bind() {
+  function bindEvents() {
+    byId("btn-restart").addEventListener("click", () => {
+      state.playing = true;
+      goToFrame(0, true);
+    });
+    byId("btn-prev").addEventListener("click", () => {
+      pausePlayback();
+      goToFrame(state.frameIndex - 1, true);
+    });
+    byId("btn-next").addEventListener("click", () => {
+      pausePlayback();
+      goToFrame(state.frameIndex + 1, true);
+    });
+    byId("btn-play").addEventListener("click", () => {
+      if (state.playing) pausePlayback();
+      else startPlayback();
+    });
+    byId("btn-speed").addEventListener("click", () => {
+      state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+      syncPlayButtons();
+    });
+
+    // Clicking any architecture node jumps directly to the frame featuring that node
+    for (const nodeKey of ALL_NODES) {
+      const domNode = byId("node-" + nodeKey);
+      if (!domNode) continue;
+      domNode.addEventListener("click", () => {
+        const hitIdx = state.frames.findIndex((f) => f.to === nodeKey || f.from === nodeKey);
+        if (hitIdx >= 0 && hitIdx !== state.frameIndex) {
+          pausePlayback();
+          goToFrame(hitIdx, true);
+        }
+      });
+    }
+
+    // Keyboard shortcuts: Space to Play/Pause, Left/Right arrows to step frames
+    window.addEventListener("keydown", (ev) => {
+      if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (ev.target.closest("input, select, textarea, summary, #engineering-drawer")) return;
+      if (ev.code === "Space" && !ev.target.closest("button")) {
+        ev.preventDefault();
+        if (state.playing) pausePlayback();
+        else startPlayback();
+      } else if (ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        pausePlayback();
+        goToFrame(state.frameIndex - 1, true);
+      } else if (ev.key === "ArrowRight") {
+        ev.preventDefault();
+        pausePlayback();
+        goToFrame(state.frameIndex + 1, true);
+      }
+    });
+
+    // Redraw SVG beams accurately on window or layout resize
+    let resizeRaf = 0;
+    const onResize = () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        const current = state.frames[state.frameIndex];
+        if (current) animateBeamForFrame(current, false);
+      });
+    };
+    window.addEventListener("resize", onResize);
+    if (globalThis.ResizeObserver) {
+      new ResizeObserver(onResize).observe(byId("stage-canvas"));
+    }
+
+    // Drawer controls & manual JSON upload fallback
     for (const kind of ["report", "fixtures"]) {
       const input = byId(kind + "-file");
       byId("upload-" + kind).addEventListener("click", () => input.click());
       input.addEventListener("change", () => {
-        const file = input.files[0];
+        const f = input.files[0];
         input.value = "";
-        acceptFile(kind, file);
+        acceptUploadedFile(kind, f);
       });
     }
-    byId("sandbox-fields").addEventListener("change", (event) => {
-      const target = event.target;
-      for (const [key, field] of Object.entries(fields)) {
-        if (target.id === field && target.type === "checkbox") {
-          state.toggles[key] = target.checked;
-        }
+
+    byId("phase").addEventListener("change", (ev) => {
+      state.phase = ev.target.value;
+      state.replayIdx = 0;
+      renderReplayList();
+    });
+    byId("prev").addEventListener("click", () => {
+      if (state.replayIdx > 0) {
+        state.replayIdx -= 1;
+        renderReplayList();
       }
-      state.preset = null;
-      state.branch = null;
-      syncPresetControls();
-      updateSandbox();
     });
-    byId("phase").addEventListener("change", (event) => {
-      state.phase = event.target.value;
-      state.index = 0;
-      const hint = byId("phase-hint");
-      if (hint) hint.hidden = true;
-      renderReplay();
-    });
-    byId("prev").addEventListener("click", () => step(-1));
-    byId("next").addEventListener("click", () => step(1));
-    byId("replay").addEventListener("keydown", (event) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-        || event.target.closest("select, input, textarea, [role=tab]")) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      step(event.key === "ArrowLeft" ? -1 : 1);
+    byId("next").addEventListener("click", () => {
+      const events = currentReplayEvents();
+      if (state.replayIdx + 1 < events.length) {
+        state.replayIdx += 1;
+        renderReplayList();
+      }
     });
   }
 
-  bind();
-  Promise.allSettled([fetchData("report"), fetchData("fixtures")]).then(() => {
-    if (!state.report) renderReport();
-    if (!state.fixtures) setupSandbox();
-    renderSource();
+  // Initialize theater immediately, then hydrate underlying trace/manifest data
+  renderPlaybookTabs();
+  renderWhatIfControls();
+  bindEvents();
+  rebuildAndPlay(0, true);
+
+  Promise.allSettled([fetchJsonData("report"), fetchJsonData("fixtures")]).then(() => {
+    updateSourceStatus();
+    const visual = computeVisualStateAt(state.frameIndex);
+    if (state.frames[state.frameIndex]) {
+      applyVisualStateToDOM(visual, state.frames[state.frameIndex]);
+    }
   });
 })();
