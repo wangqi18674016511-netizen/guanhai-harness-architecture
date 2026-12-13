@@ -15,7 +15,7 @@
     return JSON.stringify(value);
   }
 
-  // Local-file browsers can withhold SubtleCrypto. Hash the same UTF-8 bytes in either case.
+  // Fallback SHA-256 when SubtleCrypto is unavailable on file protocol opens.
   function sha256Fallback(input) {
     const seeds = [];
     for (let n = 2; seeds.length < 64; n += 1) {
@@ -125,6 +125,9 @@
     "Profile 前置检查", "风险分级", "Approval Gate 审批", "恢复前强校",
     "目标动作网关交集", "幂等执行", "回读核对",
   ];
+  const railShortNames = [
+    "Profile 早拦", "风险分级", "主管审批", "恢复强校", "网关交集", "幂等写入", "平台回读",
+  ];
   const statusText = {
     success: "通过", info: "已执行", warning: "待处理", danger: "已拦截", neutral: "未进入",
   };
@@ -154,6 +157,12 @@
     handover_to_master: "交主控转派 (handover_to_master)",
     batch_unavailable: "批次不可用（已冻结）", sku_not_on_sale: "商品非在售",
     ad_group_inactive: "广告组未启用",
+  };
+  const actorNames = {
+    "STAFF-CAMPAIGN": "投放员工（全读写）",
+    "STAFF-CONTENT": "内容员工（无调预算权）",
+    "STAFF-ASSISTANT": "只读助理（无写权与素材库权）",
+    "STAFF-OTHER-SITE": "异站员工（OBO 站点隔离）",
   };
 
   function employeeGrants(fixtures, staff, field = "permissions") {
@@ -271,15 +280,116 @@
       issues = inspectMaterials(materials, count, sku, compliance, rules, negatives);
     }
     const items = await Promise.all(materials.map(async (material, index) => ({
-      item: index + 1, retained: material === initial[index],
+      item: index + 1,
+      material,
+      retained: material === initial[index],
       regenerationCount: regenerated.filter((item) => item === index + 1).length,
-      initialHash: await fingerprint(initial[index]), currentHash: await fingerprint(material),
+      initialHash: await fingerprint(initial[index]),
+      currentHash: await fingerprint(material),
       issues: interception.flat().filter((issue) => issue.item_index === index + 1)
         .filter((issue, position, all) => all.findIndex((other) => other.code === issue.code) === position),
       remaining: issues.filter((issue) => issue.item_index === index + 1),
     })));
     return {status: issues.length ? "downgraded_draft" : "cleared", items, rounds, materials,
       version: rules.version, source: rules.derived_from, limit: rules.max_regenerations};
+  }
+
+  function buildVerdict(result, input, demo) {
+    const actor = actorNames[input.staff] || input.staff;
+    const promptMap = {
+      content: "“帮我给秋冬合成大衣出 " + demo.requested_material_count + " 套投放素材”"
+        + (input.negative ? " ➔ 追问：“" + demo.negative_constraint + "”" : ""),
+      stock: "“查一下这批秋冬合成大衣现在的库存能不能直接投？”",
+      budget: "“把测试广告组日预算从 500 调到 " + demo.desired_daily_budget + "（合成演示假设）”",
+    };
+    const promptText = promptMap[input.action];
+
+    if (result.boundary?.reason === "gateway_obo_site") {
+      return {
+        tone: "danger", badgeLabel: "权限网关硬拦截", actor, promptText,
+        headline: "跨站点请求已被权限网关确定性拦截（OBO 站点隔离）",
+        explain: "发起人虽然具备业务角色，但所属站点为 demo_other_shop，与目标商品/广告组站点 demo_shop 交集为空，外部调用未放行。",
+      };
+    }
+    if (input.action === "content") {
+      if (result.boundary?.reason === "gateway_scope_intersection") {
+        return {
+          tone: "danger", badgeLabel: "网关交集拦截", actor, promptText,
+          headline: "前置读取素材智库被权限网关拦截（缺少 material:read）",
+          explain: "只读助理不具备多模态素材智库读取权限，Agent 作用域 ∩ 员工 OBO 交集校验未通过，生成流程安全终止。",
+        };
+      }
+      if (result.output?.status === "downgraded_draft") {
+        return {
+          tone: "warning", badgeLabel: "超上限降级人工草稿", actor, promptText,
+          headline: "⑥ 输出拦截连续 " + result.output.rounds + " 轮未修复，已自动降级为带问题标注的草稿",
+          explain: "第 2 套素材持续缺失合规标签达到重生成上限，系统停止死循环打回，拦截画布正式写入并转交人工处理。",
+        };
+      }
+      if (result.output?.rounds > 0) {
+        return {
+          tone: "success", badgeLabel: "局部修复并交付画布", actor, promptText,
+          headline: "⑥ 精准拦截第 2 套漏标签并局部重做，第 1、3 套原样保留，前缀 0 次重建",
+          explain: (input.negative ? "中途追加否定约束仅写入尾部免压锚点，未打穿前缀缓存；" : "")
+            + "修复通过后经网关写入画布并完成回读核对。",
+        };
+      }
+      return {
+        tone: "success", badgeLabel: "一次通过并交付画布", actor, promptText,
+        headline: "3 套素材一次通过 ⑥ 独立规则检验，已写入画布并回读一致",
+        explain: "能力图谱锁入 4 个内容域原子工具，32 行历史素材自动转句柄分页，前缀缓存保持 0 次重建。",
+      };
+    }
+    if (input.action === "stock") {
+      if (result.stockState === "inventory_frozen") {
+        return {
+          tone: "warning", badgeLabel: "沿边补挂 + 跨域转派", actor, promptText,
+          headline: "查出「库存已冻结」：本域自动补挂 2 个只读工具（重建前缀 1 次），供应链调拨交主控转派",
+          explain: "沿「产出物 → 前置状态」走 1~2 跳：内容域权限内的替代批次与预售规范自动补挂，跨域写工具 allocate_stock 严禁直接挂给内容域。",
+        };
+      }
+      return {
+        tone: "success", badgeLabel: "库存正常 · 缓存复用", actor, promptText,
+        headline: "库存状态正常在售，无需扩展工具，原前缀缓存继续复用（重建 0 次）",
+        explain: "读操作同样穿过权限网关完成 scoped Key、白名单与员工 OBO 校验。",
+      };
+    }
+    // budget action
+    if (result.boundary?.reason === "profile_missing_write") {
+      return {
+        tone: "warning", badgeLabel: "Profile 第一关早拦", actor, promptText,
+        headline: "无预算写权限：在调工具前直接拦下并转为预算草稿单，0 次打扰主管审批",
+        explain: "Profile 前置检查发现该身份缺少 ads:write，当场交由边界 Agent 降级为 budget_draft，不浪费后续审批流。",
+      };
+    }
+    if (input.approval === "self") {
+      return {
+        tone: "danger", badgeLabel: "拒绝发起人自审", actor, promptText,
+        headline: "高危资金操作触发 Approval Gate：本人自审被硬性拒绝，外部预算未改动",
+        explain: "高风险写操作必须由具备审批角色且同站点的独立主管批准，防止自审退化为无效确认。",
+      };
+    }
+    if (input.approval === "rejected") {
+      return {
+        tone: "danger", badgeLabel: "主管已驳回", actor, promptText,
+        headline: "投放主管驳回预算调整，边界 Agent 已终止本次调用，预算维持 " + result.oldBudget,
+        explain: "审批驳回后不会进入恢复强校与外部网关写调用。",
+      };
+    }
+    if (input.stale) {
+      return {
+        tone: "danger", badgeLabel: "恢复前强校阻断", actor, promptText,
+        headline: "主管虽已批准，但恢复前强校抓出「挂起期间批次冻结升版」，阻断执行（reassess）",
+        explain: "跨时差审批唤醒前必须重验商品在售、批次版本与广告组状态；前提已变当场停手，平台预算保持 " + result.oldBudget + " 未误改。",
+      };
+    }
+    return {
+      tone: "success", badgeLabel: "主管批准 · 幂等闭环", actor, promptText,
+      headline: "主管批准 ➔ 恢复强校通过 ➔ 网关交集放行 ➔ 预算 " + result.oldBudget + " → " + result.finalValue + " 回读一致",
+      explain: input.retry
+        ? "已模拟网络超时重试：同一幂等键命中已有账本回执，实际仅向外部平台写入 1 次，杜绝重复扣改。"
+        : "写操作携带唯一幂等键执行，并在拿到回执后立即经网关回读平台实际值确认生效。",
+    };
   }
 
   async function simulate(fixtures, input) {
@@ -336,12 +446,11 @@
       return entry;
     }
 
-    // Each simulated request has its own external state and idempotency ledger.
     const receipts = new Map();
     function commit(name, site, key, payload, write, readName, read, expected, retry) {
       const entry = check(name, site, "执行");
       if (entry.reason) {
-        stage(4, "danger", "权限网关拒绝调用。", gatewayChecks, "拒绝");
+        stage(4, "danger", "权限网关拒绝调用。", gatewayChecks, "网关拦截");
         boundaryDecision("terminate", entry.reason, "权限未满足，终止本次调用。");
         return null;
       }
@@ -367,12 +476,12 @@
         deduplicated: repeated, write_count: writes,
       }, "写入 " + writes + " 次");
       const readEntry = check(readName, site, "回读");
-      stage(4, "success", "校验 scoped Key、固定白名单和员工 OBO。", gatewayChecks);
+      stage(4, "success", "校验 scoped Key、固定白名单和员工 OBO。", gatewayChecks, "网关放行");
       const actual = readEntry.reason ? null : read();
       const consistent = canonical(actual) === canonical(expected);
       stage(6, consistent ? "success" : "danger",
         consistent ? "通过 MCP 读工具核对实际值。" : "回读不一致，触发告警。",
-        {expected, actual}, consistent ? "一致" : "告警");
+        {expected, actual}, consistent ? "回读一致" : "回读告警");
       return actual;
     }
 
@@ -387,7 +496,7 @@
         if (task.values.recent_turns > 0) recent.push(currentInput);
         currentInput = demo.negative_constraint;
         updatedTailSlots.push("免压锚点", "最近 K 轮原文", "当次输入");
-        diffSummary = "已勾选「中途追加否定约束」：前缀哈希保持 0 变化（命中前缀缓存），仅更新尾部 01 免压锚点、07 最近 K 轮原文与 08 当次输入。";
+        diffSummary = "已追加否定约束：前缀哈希保持 0 变化（命中缓存），仅更新尾部 01 免压锚点、07 最近 K 轮原文与 08 当次输入。";
       }
       if (input.staff === "STAFF-CAMPAIGN" || input.staff === "STAFF-CONTENT") {
         memory.push({channel: "A", preference: "展示时优先短句"});
@@ -457,7 +566,7 @@
         if (stockState === "inventory_frozen") {
           notes.push("库存已冻结，沿状态边补挂本域工具，跨域调拨交主控转派。");
           updatedTailSlots.push("Agent 任务笔记", "事实卡");
-          diffSummary = "工具返回新状态「库存已冻结」：沿边补挂 " + added.length + " 个本域工具并触发 1 次前缀重建；供应链调拨不挂给内容域，已发出转派信号。";
+          diffSummary = "状态变为「库存已冻结」：沿边补挂 " + added.length + " 个内容域工具并触发 1 次前缀重建；供应链调拨不挂给本域，已发出转派信号。";
         } else {
           notes.push("库存正常，复用原前缀（重建 0 次）。");
         }
@@ -552,8 +661,9 @@
     const rebuilds = added.length ? 1 : 0;
     const currentHash = await fingerprint(prefix);
     const baseHash = rebuilds ? await fingerprint(initialPrefix) : currentHash;
-    return {
-      action: input.action, stages, boundary, output, mounted, added, handovers, writes, oldBudget, finalValue, stockState,
+    const simResult = {
+      action: input.action, stages, boundary, output, mounted, added, handovers, writes,
+      oldBudget, requestedBudget: newBudget, finalValue, stockState,
       context: {
         prefix, prefix_hash: currentHash, prefix_rebuild_count: rebuilds, baseHash, config_version: task.version,
         diffSummary, updatedTailSlots,
@@ -563,6 +673,8 @@
         ],
       },
     };
+    simResult.verdict = buildVerdict(simResult, input, demo);
+    return simResult;
   }
 
   function element(tag, className, ...children) {
@@ -707,22 +819,27 @@
 
   function factCard(value) {
     if (isRecord(value) && value.handle) {
-      return expandable("句柄化长返回 · " + value.summary.row_count + " 行",
+      return expandable("句柄化长返回 · " + value.summary.row_count + " 行（仅摘要与句柄进上下文）",
         structured({summary: value.summary, schema: value.schema, sample: value.sample, handle: value.handle}));
     }
-    return expandable("本体事实卡", structured(value));
+    return expandable("查看本体事实卡详情", structured(value));
+  }
+
+  function isEmptySlotValue(value) {
+    return value == null || value === "" || (Array.isArray(value) && value.length === 0)
+      || (isRecord(value) && Object.keys(value).length === 0);
   }
 
   function slotContent(name, value) {
     if (name === "免压锚点" && isRecord(value)) {
       const {"否定约束": negatives, ...base} = value;
       return element("div", "", structured(base),
-        negatives?.length ? element("p", "negative", "否定约束 · " + negatives.join("、")) : null);
+        negatives?.length ? element("p", "negative", "新增否定约束 · " + negatives.join("、")) : null);
     }
     if (name === "原子工具 Schema" && Array.isArray(value)) {
       return element("div", "",
         element("div", "inline-list", ...value.map((tool) => element("code", "tool-tag", tool.name))),
-        expandable("查看原子工具 Schema", structured(value)));
+        expandable("展开工具入参与出参 Schema", structured(value)));
     }
     if (name === "事实卡" && Array.isArray(value) && value.length) {
       return element("div", "", ...value.map(factCard));
@@ -730,38 +847,84 @@
     return structured(value);
   }
 
-  function contextBlocks(context) {
+  function contextBlocks(context, collapseEmptyTail = false) {
     const {
       prefix, tail, prefix_hash: hash, prefix_rebuild_count: rebuilds, baseHash,
       diffSummary, updatedTailSlots = [],
     } = context;
     const updatedSet = new Set(updatedTailSlots);
-    function slots(items, isTail = false) {
-      return element("ol", "slot-list", ...(items || []).map(([name, value], index) => {
-        const isUpdated = isTail && updatedSet.has(name);
-        const cls = "slot" + (name === "免压锚点" ? " anchor" : "") + (isUpdated ? " updated" : "");
-        const labelNode = element("strong", "", name,
-          isUpdated ? element("span", "slot-delta", "本轮更新") : null);
-        return element("li", cls,
-          element("span", "slot-number", String(index + 1).padStart(2, "0")),
-          labelNode, element("div", "slot-content", slotContent(name, value)));
-      }));
+
+    function makeSlotRow([name, value], index, isTail) {
+      const isUpdated = isTail && updatedSet.has(name);
+      const cls = "slot" + (name === "免压锚点" ? " anchor" : "") + (isUpdated ? " updated" : "");
+      const labelNode = element("strong", "", name,
+        isUpdated ? element("span", "slot-delta", "本轮更新") : null);
+      return element("li", cls,
+        element("span", "slot-number", String(index + 1).padStart(2, "0")),
+        labelNode, element("div", "slot-content", slotContent(name, value)));
     }
+
+    const prefixList = element("ol", "slot-list", ...(prefix || []).map((entry, idx) => makeSlotRow(entry, idx, false)));
+
+    let tailContainer;
+    if (collapseEmptyTail && Array.isArray(tail)) {
+      const activeRows = [], emptyRows = [], emptyNames = [];
+      tail.forEach((entry, idx) => {
+        const row = makeSlotRow(entry, idx, true);
+        if (isEmptySlotValue(entry[1]) && entry[0] !== "免压锚点" && entry[0] !== "当次输入") {
+          emptyRows.push(row);
+          emptyNames.push(String(idx + 1).padStart(2, "0") + " " + entry[0]);
+        } else {
+          activeRows.push(row);
+        }
+      });
+      let foldNode = null;
+      if (emptyRows.length) {
+        const closedText = "展开其余 " + emptyRows.length + " 个当前为空的尾部槽位（" + emptyNames.join(" / ") + "）";
+        const openText = "收起其余 " + emptyRows.length + " 个当前为空的尾部槽位";
+        const details = expandable(closedText, element("ol", "slot-list", ...emptyRows));
+        details.addEventListener("toggle", () => {
+          const sum = details.querySelector("summary");
+          if (sum) sum.textContent = details.open ? openText : closedText;
+        });
+        foldNode = element("div", "empty-slots-fold", details);
+      }
+      tailContainer = element("div", "", element("ol", "slot-list", ...activeRows), foldNode);
+    } else {
+      tailContainer = element("ol", "slot-list", ...(tail || []).map((entry, idx) => makeSlotRow(entry, idx, true)));
+    }
+
     const stability = baseHash && (baseHash === hash ? badge("success", "与初始前缀一致") : badge("info", "沿边重建"));
-    const prefixHeader = element("div", "context-title", element("h4", "", "前缀锁定区"),
-      badge(rebuilds ? "info" : "neutral", Number.isInteger(rebuilds) ? "重建 " + rebuilds + " 次" : "重建次数未记录"));
-    const hashes = element("div", "hash-panel", element("div", "inline-list",
-      element("span", "field-label", "前缀哈希"), hashPill(hash), stability),
+    const prefixHeader = element("div", "context-title",
+      element("h4", "", "🔒 前缀锁定区（保缓存）"),
+      badge(rebuilds ? "info" : "success", Number.isInteger(rebuilds) ? "重建 " + rebuilds + " 次" : "重建次数未记录"));
+    const hashes = element("div", "hash-panel",
+      element("div", "inline-list", element("span", "field-label", "前缀哈希"), hashPill(hash), stability),
       baseHash && baseHash !== hash ? expandable("查看初始前缀哈希", hashPill(baseHash)) : null);
     const blocks = [];
     if (diffSummary) {
       blocks.push(element("div", "diff-banner" + (rebuilds ? " expanded" : ""), diffSummary));
     }
     blocks.push(
-      element("section", "context-group", prefixHeader, hashes, slots(prefix, false)),
-      element("section", "context-group", element("div", "context-title", element("h4", "", "尾部按步追加区")), slots(tail, true)),
+      element("section", "context-group", prefixHeader, hashes, prefixList),
+      element("section", "context-group",
+        element("div", "context-title tail-header",
+          element("h4", "", "⚡ 尾部按步追加区（动态变化不破前缀）"),
+          badge("neutral", "共 8 槽位")),
+        tailContainer),
     );
     return blocks;
+  }
+
+  function renderPipelineRail(stages) {
+    const iconFor = {success: "✓", info: "●", warning: "!", danger: "✕", neutral: "·"};
+    return element("div", "pipeline-rail", ...stages.map((st, idx) =>
+      element("div", "rail-step " + st.status,
+        element("div", "rail-top",
+          element("span", "rail-num", "0" + (idx + 1)),
+          element("span", "rail-icon", iconFor[st.status] || "·")),
+        element("div", "rail-title", railShortNames[idx] || st.title),
+        element("div", "rail-state", st.label || statusText[st.status]))));
   }
 
   function stageList(stages) {
@@ -777,39 +940,75 @@
   }
 
   function materialCards(output) {
-    const issues = {
-      COMPLIANCE_LABEL_MISSING: "缺少合规标签", FORBIDDEN_TERM: "命中违禁词或否定约束",
+    const issueMap = {
+      COMPLIANCE_LABEL_MISSING: "初稿缺合规标签", FORBIDDEN_TERM: "命中违禁词或否定约束",
       ONTOLOGY_FACT_MISMATCH: "与商品本体不一致", REQUIRED_FIELD_MISSING: "缺少必填字段",
-      OUTPUT_SCHEMA_INVALID: "素材结构不符合 Schema", MATERIAL_MISSING: "缺少素材", MATERIAL_EXCESS: "素材数量超出要求",
+      OUTPUT_SCHEMA_INVALID: "结构不合 Schema", MATERIAL_MISSING: "缺少素材", MATERIAL_EXCESS: "数量超出要求",
     };
     const cards = output.items.map((item) => {
       const warning = item.remaining.length > 0;
       const style = warning ? "warning" : item.retained ? "success" : "info";
-      const state = warning ? "违规保留" : item.retained ? "保留原对象" : "局部重生成";
+      const stateLabel = warning ? "违规未修复" : item.retained ? "保留原对象" : "仅重跑此套";
+      const mat = item.material || {};
+      const compText = isRecord(mat.composition)
+        ? Object.entries(mat.composition).map(([k, v]) => k + " " + v + "%").join(" · ") : "";
+      const hasLabel = Array.isArray(mat.compliance_labels) && mat.compliance_labels.length > 0;
+
       return element("article", "material-card " + style,
-        element("h4", "", "第 " + item.item + " 套"),
-        badge(style, state),
-        element("p", "", "当前指纹"),
-        hashPill(item.currentHash),
-        item.retained ? element("p", "", "与初稿指纹一致")
-          : expandable("查看初稿指纹", hashPill(item.initialHash)),
-        item.issues.length ? element("p", "", item.issues.map((issue) => issues[issue.code] || issue.code).join("、")) : null,
-        item.regenerationCount ? element("p", "", "重生成 " + item.regenerationCount + " 次") : null);
+        element("div", "material-top",
+          element("h4", "", "第 " + item.item + " 套"),
+          badge(style, stateLabel)),
+        element("div", "material-preview-title", mat.title || ("素材 " + item.item)),
+        element("div", "material-preview-copy", mat.copy || ""),
+        compText ? element("div", "inline-list",
+          element("code", "tool-tag", compText),
+          badge(hasLabel ? "success" : "danger", hasLabel ? ("✓ " + mat.compliance_labels[0]) : "✕ 缺合规标签")) : null,
+        element("div", "material-meta",
+          item.issues.length ? element("span", "", "经历：" + item.issues.map((i) => issueMap[i.code] || i.code).join("、")
+            + (item.regenerationCount ? " ➔ 重做 " + item.regenerationCount + " 次" : ""))
+            : element("span", "", "经历：初稿一次达标，未重跑"),
+          expandable("查看对象指纹", element("div", "",
+            hashPill(item.currentHash),
+            !item.retained ? element("div", "", element("span", "", "初稿："), hashPill(item.initialHash)) : null))));
     });
     const summary = output.status === "cleared"
-      ? badge("success", "检查通过")
-      : badge("warning", "降级草稿 · 待人工处理");
-    return element("section", "",
-      element("div", "panel-title rule-header",
-        element("div", "", element("h4", "", "⑥ 输出拦截规则引擎"),
-          element("code", "", output.version + " · " + output.rounds + " / " + output.limit + " 轮")),
+      ? badge("success", "终检放行 · 可写画布")
+      : badge("warning", "超上限 · 降级草稿转人工");
+    return element("section", "showcase-box",
+      element("div", "showcase-head",
+        element("div", "",
+          element("h4", "", "⑥ 输出拦截规则引擎 · 3 套素材逐套把关结果"),
+          element("code", "", "规则版本 " + output.version + "（源自灰度评测）· 重生成 " + output.rounds + " / " + output.limit + " 轮")),
         summary),
       element("div", "item-grid", ...cards));
   }
 
+  function budgetShowcase(result) {
+    return element("section", "showcase-box",
+      element("div", "showcase-head",
+        element("h4", "", "广告组日预算执行与回读账本"),
+        badge("neutral", "合成演示假设")),
+      element("div", "ledger-grid",
+        element("div", "ledger-cell", element("span", "", "调整前日预算"), element("strong", "", String(result.oldBudget))),
+        element("div", "ledger-cell", element("span", "", "平台实际回读值"), element("strong", "", String(result.finalValue))),
+        element("div", "ledger-cell", element("span", "", "外部实际写入次数"), element("strong", "", result.writes + " 次"))));
+  }
+
   function sandboxView(result) {
+    const v = result.verdict;
+    const header = element("div", "verdict-header",
+      element("div", "prompt-bubble-row",
+        element("span", "actor-tag", v.actor),
+        element("span", "prompt-bubble", v.promptText)),
+      element("div", "verdict-banner tone-" + v.tone,
+        element("div", "verdict-main",
+          element("h3", "", v.headline),
+          element("p", "", v.explain)),
+        badge(v.tone === "success" ? "success" : v.tone === "warning" ? "warning" : "danger", v.badgeLabel)),
+      renderPipelineRail(result.stages));
+
     const lockedCount = (result.mounted?.length || 0) - (result.added?.length || 0);
-    const jumpLink = element("a", "jump-link", "查看下方能力图谱联动高亮 ↓");
+    const jumpLink = element("a", "jump-link", "查看下方 16 个工具全景图谱 ↓");
     jumpLink.href = "#capabilities";
     const graphJump = element("div", "graph-jump-bar",
       element("div", "inline-list",
@@ -817,32 +1016,34 @@
         result.added?.length ? badge("info", "沿边补挂 " + result.added.length) : null,
         result.handovers?.length ? badge("warning", "交主控转派 " + result.handovers.length) : null),
       jumpLink);
+
     const col1 = element("div", "result-column",
-      element("div", "panel-title", element("h3", "", "上下文窗口透视"),
+      element("div", "panel-title", element("h3", "", "左栏：上下文窗口装配透视"),
         badge("neutral", result.context.config_version)),
-      ...contextBlocks(result.context),
+      ...contextBlocks(result.context, true),
       graphJump);
+
     const col2 = element("div", "result-column",
-      element("div", "panel-title", element("h3", "", "治理链闯关"),
-        badge("neutral", "Agent 作用域 ∩ 员工 OBO")),
-      stageList(result.stages));
+      element("div", "panel-title", element("h3", "", "右栏：业务产物与 7 关治理明细"),
+        badge("neutral", "Agent 作用域 ∩ 员工 OBO")));
+
+    if (result.output) col2.append(materialCards(result.output));
+    if (result.action === "budget") col2.append(budgetShowcase(result));
     if (result.boundary) {
       const {path, reason, message} = result.boundary;
       col2.append(element("div", "callout warning",
-        element("strong", "", "边界 Agent · " + (enumLabels[path] || path)),
+        element("strong", "", "边界 Agent 善后处置 · " + (enumLabels[path] || path)),
         message, element("p", "", element("code", "", reason))));
     }
     if (result.handovers.length) {
-      col2.append(element("div", "callout warning", element("strong", "", "交主控转派"),
+      col2.append(element("div", "callout warning", element("strong", "", "跨域写操作隔离 · 交主控转派"),
         ...result.handovers.map((tool) => element("p", "", element("code", "", "handover_to_master"),
-          " · " + tool.name + " → " + (domainNames[tool.domain] || tool.domain)))));
+          " · " + tool.name + " ➔ 派发给 " + (domainNames[tool.domain] || tool.domain)))));
     }
-    if (result.output) col2.append(materialCards(result.output));
-    if (result.action === "budget") {
-      col2.append(element("div", "callout info", element("strong", "", "平台日预算 · 合成演示假设"),
-        result.oldBudget + " → " + result.finalValue + " · 实际写入 " + result.writes + " 次"));
-    }
-    byId("sandbox-result").replaceChildren(col1, col2);
+    col2.append(stageList(result.stages));
+
+    const cols = element("div", "workbench-columns", col1, col2);
+    byId("sandbox-result").replaceChildren(header, cols);
   }
 
   const serverNames = {
@@ -858,7 +1059,7 @@
     for (const tool of result?.handovers || []) highlight.set(tool.name, ["warning", "交主控转派"]);
     const groups = Object.entries(fixtures.servers);
     const count = groups.reduce((total, [, tools]) => total + tools.length, 0);
-    byId("graph-description").textContent = groups.length + " 个共享 MCP Server · " + count + " 个原子工具（挂载状态与上方沙盒实时同步）";
+    byId("graph-description").textContent = groups.length + " 个共享 MCP Server · " + count + " 个原子工具（挂载高亮随上方沙盒实时联动）";
     const formatList = (items) => items.map((item) => enumLabels[item] || item).join("、");
     byId("graph").replaceChildren(...groups.map(([id, tools]) => element("section", "server",
       element("div", "server-header", element("h3", "", serverNames[id] || id), element("code", "", id)),
@@ -871,8 +1072,9 @@
           element("div", "", element("dt", "", "产出物"), element("dd", "", formatList(tool.output_states))),
           element("div", "", element("dt", "", "权限角色"), element("dd", "", formatList(tool.allowed_profiles))),
           element("div", "", element("dt", "", "风险等级"), element("dd", "", riskBadge)));
-        return element("article", "tool-card " + kind, element("h4", "", tool.name),
-          badge(kind, label), cardMeta);
+        return element("article", "tool-card " + kind,
+          element("div", "tool-card-top", element("h4", "", tool.name), badge(kind, label)),
+          cardMeta);
       }))));
   }
 
@@ -884,37 +1086,62 @@
   const eventText = {
     task_config_snapshot: (d) => "固化四层任务配置 " + d.version,
     entity_linked: (d) => "锁定实体 " + d.target_id,
-    master_dispatch: (d) => "主控派发子任务至 " + d.target_domain,
-    atomic_tools_routed: (d) => "按实体、状态与角色选出 " + d.tools.length + " 个原子工具",
+    master_dispatch: (d) => "主控派发子任务至 " + (domainNames[d.target_domain] || d.target_domain),
+    atomic_tools_routed: (d) => "按实体、状态与角色筛出 " + d.tools.length + " 个原子工具",
     context_locked: (d) => "锁定子任务前缀并装配尾部 · " + d.change,
-    context_updated: (d) => "更新上下文尾部 · " + d.change,
-    context_rebuilt: (d) => "沿边补挂改变前缀 · " + d.change,
-    profile_check: (d) => (d.decision === "allow" ? "Profile 放行 " : "Profile 拦截 ") + d.tool,
+    context_updated: (d) => "更新上下文尾部（前缀未变）· " + d.change,
+    context_rebuilt: (d) => "沿边补挂重建前缀 · " + d.change,
+    profile_check: (d) => (d.decision === "allow" ? "Profile 放行 " : "Profile 前置拦截 ") + d.tool,
     risk_classified: (d) => (riskNames[d.level] || d.level) + " · " + d.tool,
-    gateway_check: (d) => (d.decision === "allow" ? "网关放行 " : "网关拒绝 ") + d.tool,
+    gateway_check: (d) => (d.decision === "allow" ? "网关交集放行 " : "网关拒绝 ") + d.tool,
     mcp_read: (d) => "MCP 返回 " + d.tool + " 查询结果",
-    mcp_write_receipt: (d) => (d.deduplicated ? "重试命中已有回执 · " : "收到写入回执 · ") + d.tool,
-    tool_result_handle: (d) => "大返回句柄化 · " + d.summary.row_count + " 行",
-    tool_handle_page: (d) => "通过引用句柄分页读取 · 偏移 " + d.offset,
-    capability_expansion: (d) => "新状态 " + d.new_state + "，沿边筛选候选工具",
-    handover_to_master: (d) => "域外写操作 " + d.tool + " 交主控转派",
-    approval_suspended: () => "高风险操作挂起并保存执行现场",
-    approval_decision: (d) => ({approved: "独立主管批准", denied: "审批请求被拒", rejected: "主管驳回"}[d.decision] || d.decision),
-    approval_resume_check: (d) => d.status === "reassess" ? "前提已变，阻断恢复并重新评估" : "批次与操作对象强校通过",
-    external_state_changed: (d) => "挂起期间外部状态变为 " + d.change,
+    mcp_write_receipt: (d) => (d.deduplicated ? "幂等重试命中已有回执 · " : "收到写入回执 · ") + d.tool,
+    tool_result_handle: (d) => "长返回转句柄 · " + d.summary.row_count + " 行落临时存储",
+    tool_handle_page: (d) => "凭句柄按需分页读取 · 偏移 " + d.offset,
+    capability_expansion: (d) => "状态变为 " + (enumLabels[d.new_state] || d.new_state) + "，沿边筛工具",
+    handover_to_master: (d) => "跨域写工具 " + d.tool + " 交主控转派",
+    approval_suspended: () => "高危操作 interrupt 挂起并存 Checkpointer",
+    approval_decision: (d) => ({approved: "独立主管批准", denied: "本人自审被拒", rejected: "主管驳回"}[d.decision] || d.decision),
+    approval_resume_check: (d) => d.status === "reassess" ? "前提已变，阻断恢复（reassess）" : "批次版本与对象状态强校通过",
+    external_state_changed: (d) => "挂起期间外部状态变为 " + (enumLabels[d.change] || d.change),
     agent_loop_output: (d) => "生成第 " + d.item_index + " 套素材",
-    output_intercepted: (d) => "⑥ 命中 " + d.issues.length + " 项违规",
-    agent_loop_regenerated: (d) => "仅重生成命中规则的第 " + d.item_index + " 套",
-    output_cleared: () => "⑥ 通过交付前检查",
-    manual_review: () => "重生成达到上限，降级草稿并转人工",
-    canvas_withheld: () => "交付尚未通过，暂停写入 Canvas",
-    boundary_decision: (d) => "边界 Agent 选择 " + d.path,
-    readback_match: (d) => "MCP 回读与预期一致 · " + d.tool,
-    readback_alert: (d) => "MCP 回读触发告警 · " + d.tool,
+    output_intercepted: (d) => "⑥ 抓出 " + d.issues.length + " 项违规打回",
+    agent_loop_regenerated: (d) => "仅局部重跑违规的第 " + d.item_index + " 套",
+    output_cleared: () => "⑥ 终检通过放行",
+    manual_review: () => "重生成达上限，降级草稿转人工",
+    canvas_withheld: () => "未过终检，拦停画布写入",
+    boundary_decision: (d) => "边界 Agent 善后：" + (enumLabels[d.path] || d.path),
+    readback_match: (d) => "平台回读与预期一致 · " + d.tool,
+    readback_alert: (d) => "平台回读不一致告警 · " + d.tool,
   };
 
   function summaryFor(event) {
     return eventText[event.kind]?.(event.detail) || "记录 " + event.kind + " 事件";
+  }
+
+  // Extract key highlight milestones for one-click jump in each trace
+  function buildMilestones(allEvents) {
+    const rules = [
+      {label: "🔒 锁前缀装配", match: (e) => e.kind === "context_locked"},
+      {label: "📦 32行长返回转句柄", match: (e) => e.kind === "tool_result_handle"},
+      {label: "📌 改免压锚点不破缓存", match: (e) => e.kind === "context_updated" && String(e.detail?.change).includes("免压锚点")},
+      {label: "🛡 ⑥ 拦截违规打回", match: (e) => e.kind === "output_intercepted"},
+      {label: "🔧 仅局部重跑第2套", match: (e) => e.kind === "agent_loop_regenerated"},
+      {label: "⏸ 高危挂起审批", match: (e) => e.kind === "approval_suspended"},
+      {label: "🚫 拒绝本人自审", match: (e) => e.kind === "approval_decision" && e.detail?.decision === "denied"},
+      {label: "✅ 幂等重试去重", match: (e) => e.kind === "mcp_write_receipt" && e.detail?.deduplicated === true},
+      {label: "🔀 冻结沿边扩展", match: (e) => e.kind === "capability_expansion"},
+      {label: "📤 跨域调拨转派", match: (e) => e.kind === "handover_to_master"},
+      {label: "🛑 Profile 早拦", match: (e) => e.kind === "profile_check" && e.detail?.decision === "deny"},
+      {label: "⚠️ 前提已变阻断恢复", match: (e) => e.kind === "approval_resume_check" && e.detail?.status === "reassess"},
+      {label: "📝 超上限降级草稿", match: (e) => e.kind === "manual_review"},
+    ];
+    const items = [];
+    for (const rule of rules) {
+      const found = allEvents.find(rule.match);
+      if (found) items.push({label: rule.label + " #" + found.sequence, sequence: found.sequence});
+    }
+    return items;
   }
 
   const state = {
@@ -923,32 +1150,47 @@
     toggles: {negative: true, stale: false, retry: true},
   };
 
+  const violationLabels = {
+    COMPLIANCE_LABEL_MISSING: "缺必填合规标签", FORBIDDEN_TERM: "命中违禁词或否定约束",
+    ONTOLOGY_FACT_MISMATCH: "与商品本体不一致", REQUIRED_FIELD_MISSING: "缺少必填字段",
+    OUTPUT_SCHEMA_INVALID: "结构不合 Schema", MATERIAL_MISSING: "缺少素材", MATERIAL_EXCESS: "数量超出要求",
+  };
+
   function issueTable(issues) {
     return element("div", "inline-list", ...issues.map((issue) => badge("warning",
-      "第 " + issue.item_index + " 套 · " + issue.code + " · " + issue.field)));
+      "第 " + issue.item_index + " 套 · " + (violationLabels[issue.code] || issue.code)
+      + "（" + (names[issue.field] || issue.field) + "）")));
   }
 
   function traceDetails(event) {
     const parts = [element("h3", "", "#" + event.sequence + " · " + event.kind),
-      element("p", "", event.stage + " · " + summaryFor(event))];
+      element("p", "", event.stage + "阶段 · " + summaryFor(event))];
     const {prefix, tail, issues, loop_state: loop, ...rest} = event.detail;
     if (issues) parts.push(issueTable(issues));
-    if (Array.isArray(prefix) && Array.isArray(tail)) parts.push(...contextBlocks(event.detail));
+    if (Array.isArray(prefix) && Array.isArray(tail)) parts.push(...contextBlocks(event.detail, false));
     parts.push(structured(rest));
     if (loop) {
       const {prefix: loopPrefix, tail: loopTail, ...metadata} = loop;
       const context = Array.isArray(loopPrefix) && Array.isArray(loopTail)
-        ? contextBlocks({...loop, prefix_rebuild_count: event.detail.prefix_rebuild_count ?? "—"}) : [];
-      parts.push(expandable("查看 Checkpointer 执行现场", element("div", "", structured(metadata), ...context),
+        ? contextBlocks({...loop, prefix_rebuild_count: event.detail.prefix_rebuild_count ?? "—"}, false) : [];
+      parts.push(expandable("查看 Checkpointer 挂起执行现场", element("div", "", structured(metadata), ...context),
         "structured-details"));
     }
-    parts.push(expandable("查看原始 JSON", element("pre", "", JSON.stringify(event, null, 2)), "raw"));
+    parts.push(expandable("查看原始事件 JSON", element("pre", "", JSON.stringify(event, null, 2)), "raw"));
     byId("event-detail").replaceChildren(...parts);
   }
 
   function replayEvents() {
     const events = state.report?.traces[state.trace] || [];
     return state.phase ? events.filter((event) => event.stage === state.phase) : events;
+  }
+
+  function syncMilestoneActive(currentSeq) {
+    const wrap = byId("trace-milestones");
+    if (!wrap) return;
+    for (const btn of wrap.querySelectorAll(".milestone-btn")) {
+      btn.classList.toggle("active", Number(btn.dataset.seq) === currentSeq);
+    }
   }
 
   function renderEventSelection(events, scroll = false) {
@@ -961,16 +1203,54 @@
     byId("step-count").textContent = events.length ? (state.index + 1) + " / " + events.length : "0 / 0";
     byId("prev").disabled = state.index === 0 || !current;
     byId("next").disabled = state.index + 1 >= events.length || !current;
+    syncMilestoneActive(current?.sequence);
     if (current) traceDetails(current);
     else byId("event-detail").replaceChildren(element("p", "empty",
       state.report ? "当前阶段没有事件。" : "加载 report.json 后可以逐步回放。"));
     byId("event-detail").scrollTop = 0;
     if (scroll && current) {
       const selected = list.querySelector('[aria-current="step"]');
-      const listBox = list.getBoundingClientRect(), itemBox = selected.getBoundingClientRect();
-      if (itemBox.top < listBox.top) list.scrollTop -= listBox.top - itemBox.top;
-      if (itemBox.bottom > listBox.bottom) list.scrollTop += itemBox.bottom - listBox.bottom;
+      if (selected) {
+        const listBox = list.getBoundingClientRect(), itemBox = selected.getBoundingClientRect();
+        if (itemBox.top < listBox.top) list.scrollTop -= listBox.top - itemBox.top;
+        if (itemBox.bottom > listBox.bottom) list.scrollTop += itemBox.bottom - listBox.bottom;
+      }
     }
+  }
+
+  function renderMilestones() {
+    const wrap = byId("trace-milestones");
+    if (!wrap) return;
+    const allEvents = state.report?.traces[state.trace] || [];
+    const milestones = buildMilestones(allEvents);
+    if (!milestones.length) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    wrap.replaceChildren(
+      element("span", "milestone-label", "✨ 关键看点直达："),
+      ...milestones.map((m) => {
+        const btn = button(m.label, "milestone-btn");
+        btn.dataset.seq = String(m.sequence);
+        btn.addEventListener("click", () => {
+          if (state.phase) {
+            state.phase = "";
+            byId("phase").value = "";
+            const hint = byId("phase-hint");
+            if (hint) hint.hidden = true;
+            renderReplay();
+          }
+          const events = replayEvents();
+          const targetIdx = events.findIndex((e) => e.sequence === m.sequence);
+          if (targetIdx >= 0) {
+            state.index = targetIdx;
+            renderEventSelection(events, true);
+          }
+        });
+        return btn;
+      }),
+    );
   }
 
   function renderReplay() {
@@ -1032,6 +1312,7 @@
       }
     }
     updatePhaseOptions(id);
+    renderMilestones();
     renderReplay();
   }
 
@@ -1055,8 +1336,9 @@
     const ids = Object.keys(traceNames).filter((id) => report?.traces[id]);
     byId("phase").disabled = !ids.length;
     byId("trace-tabs").replaceChildren(...ids.map((id) => {
+      const count = report?.traces[id]?.length || 0;
       const tab = button(traceNames[id], "chip");
-      tab.append(element("code", "", id));
+      tab.append(element("code", "", count + "步"));
       tab.id = "trace-" + id;
       tab.dataset.trace = id;
       tab.setAttribute("role", "tab");
@@ -1084,16 +1366,36 @@
   }
 
   const presets = {
-    composite: {label: "跨岗复合请求", branches: {
-      content: {label: "内容域 · 局部重生成", action: "content", negative: true, contentMode: "repair"},
-      budget: {label: "投放域 · 主管批准", action: "budget", approval: "supervisor", retry: true},
-    }},
-    inventory_frozen: {label: "库存冻结", action: "stock", stockMode: "frozen"},
-    assistant_blocked: {label: "助理前置拦截", action: "budget", staff: "STAFF-ASSISTANT"},
-    fallbacks: {label: "恢复阻断与输出降级", branches: {
-      budget: {label: "批次变更 · 恢复阻断", action: "budget", stale: true},
-      content: {label: "持续违规 · 降级草稿", action: "content", contentMode: "persistent"},
-    }},
+    composite: {
+      index: "故事 01", tag: "缓存锁定 + 局部修复", tagTone: "success",
+      label: "跨岗做素材与高危调预算",
+      quote: "“出 3 套大衣素材（别提某竞品），并把日预算从 500 调到 1200”",
+      branches: {
+        content: {label: "支线 A · 内容域出素材（漏标签局部重做）", action: "content", negative: true, contentMode: "repair"},
+        budget: {label: "支线 B · 投放域调预算（主管审批 + 幂等重试）", action: "budget", approval: "supervisor", retry: true},
+      },
+    },
+    inventory_frozen: {
+      index: "故事 02", tag: "沿边补挂 + 跨域隔离", tagTone: "info",
+      label: "查出库存冻结动态扩展工具",
+      quote: "“看一下这批大衣现在能不能投？” ➔ 返回库存已冻结",
+      action: "stock", stockMode: "frozen",
+    },
+    assistant_blocked: {
+      index: "故事 03", tag: "第一关早拦转草稿", tagTone: "warning",
+      label: "只读助理越权调预算被早拦",
+      quote: "助理申请调高预算 ➔ Profile 当场拦截转草稿，0 次打扰主管",
+      action: "budget", staff: "STAFF-ASSISTANT",
+    },
+    fallbacks: {
+      index: "故事 04", tag: "防状态错位与死循环", tagTone: "danger",
+      label: "挂起期间改版阻断 & 违规降级",
+      quote: "审批等待时批次突然冻结，或素材持续违规达上限怎么兜底？",
+      branches: {
+        budget: {label: "兜底 A · 挂起期间批次冻结（恢复强校阻断）", action: "budget", stale: true},
+        content: {label: "兜底 B · 持续违规达上限（自动降级人工草稿）", action: "content", contentMode: "persistent"},
+      },
+    },
   };
   const defaults = {
     staff: "STAFF-CAMPAIGN", action: "content", negative: false, contentMode: "repair",
@@ -1102,8 +1404,19 @@
   const fields = {staff: "actor", action: "action", negative: "negative", contentMode: "content-mode",
     stockMode: "stock-mode", approval: "approval-mode", stale: "stale", retry: "retry"};
 
+  function syncSegPills() {
+    for (const [selectId, groupId] of [["actor", "actor-pills"], ["action", "action-pills"]]) {
+      const current = byId(selectId)?.value;
+      const group = byId(groupId);
+      if (!group) continue;
+      for (const btn of group.querySelectorAll(".seg-btn")) {
+        btn.setAttribute("aria-checked", String(btn.dataset.value === current));
+      }
+    }
+  }
+
   function syncPresetControls() {
-    for (const node of byId("presets").querySelectorAll("button")) {
+    for (const node of byId("presets").querySelectorAll(".story-card")) {
       node.setAttribute("aria-pressed", String(node.dataset.preset === state.preset));
     }
     const branches = presets[state.preset]?.branches;
@@ -1114,6 +1427,7 @@
       node.addEventListener("click", () => applyPreset(state.preset, id, true));
       return node;
     }));
+    syncSegPills();
   }
 
   function applyPreset(id, branch, focusBranch = false) {
@@ -1175,16 +1489,17 @@
     }
     const hint = byId("control-hint");
     hint.textContent = !sameSite
-      ? "该身份属于其他站点（demo_other_shop），将在权限网关 OBO 站点校验阶段被硬拦截。"
+      ? "当前身份属于其他站点（demo_other_shop），将在权限网关 OBO 站点校验阶段被硬拦截。"
       : input.action === "budget" && !canWriteBudget
-        ? "该身份缺少预算写权限，将在 Profile 阶段前置拦截并降级草稿，审批和后续扰动自动关闭。"
+        ? "当前身份缺少预算写权限，已在 Profile 第一关拦截并降级草稿，后续审批与重试开关自动关闭。"
         : input.action === "content" && !canReadHistory
-          ? "该身份未获素材智库读取权限，将在权限网关交集校验阶段被拦截，生成扰动自动关闭。"
+          ? "当前身份未获素材智库读取权限，已在权限网关交集校验阶段被拦截，生成扰动开关自动关闭。"
           : input.action === "content" && !grants.has("canvas:write")
-            ? "该身份可读取素材并过 ⑥ 检查，但缺少 Canvas 写权限，将在 Profile 阶段拦截。"
+            ? "当前身份可读取素材并过 ⑥ 检查，但缺少 Canvas 写权限，将在 Profile 阶段拦截。"
             : input.action === "budget" && byId("retry").disabled
-              ? "仅在主管批准且恢复前强校通过后，才可验证写入超时与幂等重试。" : "";
+              ? "提示：只有在「投放主管批准」且未勾选「批次冻结改版」时，才会走到外部写入与超时幂等重试环节。" : "";
     hint.hidden = !hint.textContent;
+    syncSegPills();
     return input;
   }
 
@@ -1208,6 +1523,25 @@
     }
   }
 
+  function renderSegmentedButtons(containerId, selectId, options) {
+    const select = byId(selectId);
+    const group = byId(containerId);
+    select.replaceChildren(...options.map(([title, , val]) => new Option(title, val)));
+    if (!group) return;
+    group.replaceChildren(...options.map(([title, subtitle, val]) => {
+      const btn = button("", "seg-btn");
+      btn.setAttribute("role", "radio");
+      btn.dataset.value = val;
+      btn.append(element("strong", "", title), element("small", "", subtitle));
+      btn.addEventListener("click", () => {
+        if (select.disabled) return;
+        select.value = val;
+        select.dispatchEvent(new Event("change", {bubbles: true}));
+      });
+      return btn;
+    }));
+  }
+
   function setupSandbox() {
     const fixtures = state.fixtures;
     byId("sandbox-fields").disabled = !fixtures;
@@ -1221,26 +1555,38 @@
     }
     const demo = fixtures.demo;
     const oldBudget = fixtures.ontology.ad_groups[demo.group_id].daily_budget;
-    const actors = [
-      ["投放员工", "STAFF-CAMPAIGN"],
-      ["内容员工", "STAFF-CONTENT"],
-      ["只读助理", "STAFF-ASSISTANT"],
+
+    const actorOpts = [
+      ["投放员工", "本站全读写 · STAFF-CAMPAIGN", "STAFF-CAMPAIGN"],
+      ["内容员工", "可写画布 / 无调预算权", "STAFF-CONTENT"],
+      ["只读助理", "无写权 / 缺素材库权", "STAFF-ASSISTANT"],
     ];
     if (fixtures.employees["STAFF-OTHER-SITE"]) {
-      actors.push(["异站员工", "STAFF-OTHER-SITE"]);
+      actorOpts.push(["异站员工", "过 Profile / 网关站点隔离", "STAFF-OTHER-SITE"]);
     }
-    byId("actor").replaceChildren(...actors.filter(([, id]) => fixtures.employees[id])
-      .map(([label, id]) => new Option(label + " · " + id, id)));
-    byId("action").replaceChildren(
-      new Option("内容域 · 生成 " + demo.requested_material_count + " 套大衣素材", "content"),
-      new Option("内容域 · 查询大衣库存", "stock"),
-      new Option("投放域 · 调整日预算 " + oldBudget + " → " + demo.desired_daily_budget, "budget"));
-    byId("negative").nextElementSibling.textContent = "中途追加否定约束（" + demo.negative_constraint + "）";
+    renderSegmentedButtons("actor-pills", "actor", actorOpts.filter(([, , id]) => fixtures.employees[id]));
+
+    const actionOpts = [
+      ["出 " + demo.requested_material_count + " 套大衣素材", "内容域 · 缓存与 ⑥ 局部重做", "content"],
+      ["查大衣库存状态", "内容域 · 冻结沿边扩展", "stock"],
+      ["调日预算 " + oldBudget + " → " + demo.desired_daily_budget, "投放域 · 高危审批与幂等", "budget"],
+    ];
+    renderSegmentedButtons("action-pills", "action", actionOpts);
+
+    byId("negative").nextElementSibling.textContent = "中途追一句「" + demo.negative_constraint + "」（测试前缀缓存）";
+
     byId("presets").replaceChildren(...Object.entries(presets).map(([id, preset]) => {
-      const node = button(preset.label, "chip");
-      node.dataset.preset = id;
-      node.addEventListener("click", () => applyPreset(id));
-      return node;
+      const card = button("", "story-card");
+      card.dataset.preset = id;
+      card.append(
+        element("div", "story-top",
+          element("span", "story-index", preset.index),
+          badge(preset.tagTone, preset.tag)),
+        element("h3", "", preset.label),
+        element("p", "story-quote", preset.quote),
+      );
+      card.addEventListener("click", () => applyPreset(id));
+      return card;
     }));
     applyPreset(presets[state.preset] ? state.preset : "composite", state.branch);
   }
@@ -1267,14 +1613,14 @@
     const error = Object.values(loadErrors).filter(Boolean).join(" ");
     const status = byId("source-status");
     status.className = "badge " + (missing.length ? "warning" : "success");
-    const sourceLabel = [
-      "报告 " + (sources.report || "未加载"), "配置 " + (sources.fixtures || "未加载"),
-    ].join(" / ");
+    const sourceLabel = missing.length
+      ? ("等待数据：" + missing.join(" / "))
+      : ("数据就绪 · 报告" + sources.report + " / 配置" + sources.fixtures);
     status.replaceChildren(element("i"), sourceLabel);
     byId("data-message").hidden = !missing.length && !error;
     byId("upload-fixtures").hidden = Boolean(fixtures && !loadErrors.fixtures);
     const action = location.protocol === "file:"
-      ? "直接打开文件时，浏览器可能拦截自动读取。可选择本地报告和配置，或运行 make serve。"
+      ? "直接打开文件时，浏览器可能拦截自动读取。可手动选择本地 JSON，或运行 make serve。"
       : "请先运行 make demo 生成报告，再刷新页面，或手动选择本地文件。";
     byId("load-hint").textContent = [error, missing.length ? "等待读取 " + missing.join(" 和 ") + "。 " + action : ""]
       .filter(Boolean).join(" ");
@@ -1305,12 +1651,12 @@
       const data = await response.json();
       if (!state[kind] && validate[kind](data)) {
         state[kind] = data;
-        state.sources[kind] = "本地读取";
+        state.sources[kind] = "已加载";
         if (kind === "report") renderReport();
         else setupSandbox();
       }
     } catch {
-      // A direct file open can still load either JSON through its file picker.
+      // File picker fallback remains available when opened directly from disk.
     }
   }
 
