@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Harness 运行看板</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#" aria-label="返回看板顶部"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Harness <span>运行看板</span></a>
+      <nav aria-label="页面导航">
+        <a href="#sandbox">交互沙盒</a>
+        <a href="#replay">Trace 回放</a>
+        <a href="#capabilities">能力图谱</a>
+      </nav>
+      <span class="badge neutral topbar-mode"><i></i>纯离线 · 本地运行</span>
+    </div>
+  </header>
+
+  <main id="main" class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-content">
+        <h1 id="page-title">Harness 端到端闭环</h1>
+        <p>从上下文装配和原子工具路由，到审批、权限网关与交付前拦截，逐步查看一次请求如何完成。</p>
+        <p class="assumption"><span aria-hidden="true">ⓘ</span> 所有预算金额与素材套数均为合成演示假设</p>
+      </div>
+      <div class="source-tools">
+        <div id="source-status" class="badge neutral" role="status"><i></i>正在读取本地数据</div>
+        <div class="file-controls">
+          <button id="upload-report" class="button" type="button">加载本地报告</button>
+          <input id="report-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </section>
+
+    <aside id="data-message" class="notice" hidden aria-label="数据加载提示">
+      <p id="load-hint" role="status"></p>
+      <button id="upload-fixtures" class="button" type="button">加载本地配置</button>
+      <input id="fixtures-file" type="file" accept=".json,application/json" hidden>
+    </aside>
+    <noscript><p class="notice">请启用 JavaScript 以加载报告和运行交互沙盒。</p></noscript>
+
+    <section class="metrics-section" aria-labelledby="metrics-title">
+      <div class="mini-heading"><h2 id="metrics-title">核心运行指标</h2><code>results/report.json</code></div>
+      <div id="metrics" class="metric-grid"><p class="empty">正在读取真实运行指标…</p></div>
+    </section>
+
+    <section id="sandbox" class="module" aria-labelledby="sandbox-title">
+      <div class="section-heading">
+        <div><h2 id="sandbox-title">交互式沙盒</h2><p>切换发起人、动作和扰动，即时查看上下文与治理结果。</p></div>
+        <span class="badge info"><i></i>前端确定性演算</span>
+      </div>
+      <div class="panel">
+        <div class="sandbox-controls">
+          <div class="preset-row"><span class="field-label">场景预设</span><div id="presets" class="chips" aria-label="场景预设"></div></div>
+          <div id="branches" class="preset-row branch-row" hidden><span class="field-label">场景支线</span><div id="branch-buttons" class="chips" aria-label="场景支线"></div></div>
+          <fieldset id="sandbox-fields" class="fields" disabled>
+            <legend class="sr-only">沙盒参数</legend>
+            <div class="select-fields">
+              <label><span class="field-label">发起人身份</span><select id="actor"></select></label>
+              <label><span class="field-label">目标动作</span><select id="action"></select></label>
+            </div>
+            <div id="options-content" class="action-options">
+              <label class="toggle"><input id="negative" type="checkbox"><span>中途追加否定约束</span></label>
+              <label><span class="field-label">素材合规扰动</span><select id="content-mode">
+                <option value="repair">第 2 套缺标签 · 单次局部修复</option>
+                <option value="persistent">第 2 套持续缺标签 · 达上限降级</option>
+                <option value="clean">一次全过</option>
+              </select></label>
+            </div>
+            <div id="options-stock" class="action-options" hidden>
+              <label><span class="field-label">工具返回的库存状态</span><select id="stock-mode">
+                <option value="normal">库存正常</option>
+                <option value="frozen">库存被冻结</option>
+              </select></label>
+            </div>
+            <div id="options-budget" class="action-options" hidden>
+              <label><span class="field-label">审批决策</span><select id="approval-mode">
+                <option value="supervisor">投放主管批准</option>
+                <option value="self">本人自审</option>
+                <option value="rejected">主管驳回</option>
+              </select></label>
+              <label class="toggle"><input id="stale" type="checkbox"><span>挂起期间批次冻结改版</span></label>
+              <label class="toggle"><input id="retry" type="checkbox"><span>模拟超时并幂等重试</span></label>
+            </div>
+            <p id="control-hint" class="control-hint" hidden></p>
+          </fieldset>
+        </div>
+        <div id="sandbox-result" class="sandbox-result" aria-busy="true">
+          <p class="empty">正在读取沙盒配置…</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="replay" class="module" aria-labelledby="replay-title">
+      <div class="section-heading">
+        <div><h2 id="replay-title">真实 Trace 单步回放</h2><p>只追加事件日志仅供单步回放、机评取证与离线进化，绝不回灌上下文。</p></div>
+        <span class="badge neutral"><i></i>真实运行报告</span>
+      </div>
+      <div class="panel">
+        <div class="trace-controls">
+          <div id="trace-tabs" class="chips trace-tabs" role="tablist" aria-label="选择 Trace"></div>
+          <div class="replay-toolbar">
+            <label for="phase" class="field-label">生命周期阶段</label>
+            <select id="phase" disabled>
+              <option value="">全部</option><option value="进入">进入</option><option value="路由">路由</option>
+              <option value="调工具前">调工具前</option><option value="拿到工具返回">拿到工具返回</option><option value="输出前">输出前</option><option value="提交">提交</option>
+            </select>
+            <span id="phase-hint" class="phase-hint" hidden role="status"></span>
+            <div class="step-controls" id="step-controls" aria-label="事件步进">
+              <span id="step-count" class="mono muted" aria-live="polite"></span>
+              <button id="prev" class="button" type="button" aria-keyshortcuts="ArrowLeft" disabled>← 上一步</button>
+              <button id="next" class="button" type="button" aria-keyshortcuts="ArrowRight" disabled>下一步 →</button>
+            </div>
+          </div>
+        </div>
+        <div id="trace-panel" class="replay-grid" role="tabpanel" tabindex="0">
+          <ol id="event-list" class="event-list" aria-label="事件流"></ol>
+          <div id="event-detail" class="event-detail"><p class="empty">正在读取真实事件…</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="capabilities" class="module" aria-labelledby="graph-title">
+      <div class="section-heading">
+        <div><h2 id="graph-title">共享 MCP 能力图谱</h2><p id="graph-description">工具按 MCP Server 分组，挂载状态随沙盒更新。</p></div>
+        <div class="legend" aria-label="挂载状态图例">
+          <span class="badge success"><i></i>锁入前缀</span><span class="badge info"><i></i>沿边补挂</span>
+          <span class="badge warning"><i></i>交主控转派</span><span class="badge neutral"><i></i>未挂载</span>
+        </div>
+      </div>
+      <div id="graph" class="server-grid"><p class="empty">正在读取原子工具 Manifest…</p></div>
+    </section>
+  </main>
+
+  <footer class="shell footer"><span>Harness 离线机制验证</span><a href="#main">返回顶部 ↑</a></footer>
+</body>
+</html>

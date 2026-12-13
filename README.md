@@ -124,7 +124,7 @@ guanhai-harness-architecture/
 
 ## Demos
 
-首个可运行 Demo 使用 Python 标准库离线演示图谱路由、前缀锁定、审批与网关交集，以及 ⑥ 输出拦截规则引擎的局部重生成。[demos/01-harness-mini-pipeline/](demos/01-harness-mini-pipeline/)
+首个可运行 Demo 使用 Python 标准库离线演示图谱路由、前缀锁定、审批与网关交集，以及 ⑥ 输出拦截规则引擎的局部重生成，并内置零外部依赖的本地交互看板（`make serve`）：[demos/01-harness-mini-pipeline/](demos/01-harness-mini-pipeline/)
 
 专项验证规划见 [demos/README.md](demos/README.md)。
 

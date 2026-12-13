@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -469,6 +470,35 @@ class DemoReportTests(unittest.TestCase):
         expected = "".join(f'| {row["metric"]} | {row["value"]} |\n'
                            for row in saved["readme_metrics"])
         self.assertEqual(metric_block, "| 指标 | 运行结果 |\n| :--- | :--- |\n" + expected)
+
+
+class WebStaticTests(unittest.TestCase):
+    def test_web_entry_and_relative_data_paths(self):
+        web = DEMO_ROOT / "web"
+        html = (web / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="./style.css"', html)
+        self.assertIn('src="./app.js"', html)
+        self.assertTrue((web / "style.css").is_file())
+        script = (web / "app.js").read_text(encoding="utf-8")
+        self.assertIn('fetch("../results/report.json"', script)
+        self.assertIn('fetch("../data/synthetic_fixtures.json"', script)
+        self.assertIn('id="report-file"', html)
+
+    def test_web_assets_have_no_external_references_or_sensitive_text(self):
+        # Keep the blocked names out of the demo sources as well as the UI.
+        restricted = [bytes.fromhex(value).decode("utf-8") for value in (
+            "e799bee5b79d", "e8bf85e99bb7", "e7ab8be6b5b7", "e885bee8aeaf",
+            "e4ba91e99b80", "e78e8be790aa", "4d656d30", "4c65747461", "5a6570",
+            "4772617068697469", "416e7468726f706963",
+        )]
+        banned = re.compile("|".join(map(re.escape, restricted)), re.IGNORECASE)
+        for name in ("index.html", "style.css", "app.js"):
+            with self.subTest(asset=name):
+                text = (DEMO_ROOT / "web" / name).read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"(?i)https?://|//[\w-]+\.[\w.-]+")
+                self.assertNotRegex(text, banned)
+                self.assertNotRegex(text, r"\b1[3-9]\d{9}\b")
+                self.assertNotRegex(text, r"(?i)<" r"br")
 
 
 if __name__ == "__main__":

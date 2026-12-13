@@ -968,6 +968,15 @@
         "product:read"
       ]
     },
+    "content_operator": {
+      "permissions": [
+        "canvas:read",
+        "canvas:write",
+        "inventory:read",
+        "material:read",
+        "product:read"
+      ]
+    },
     "campaign_assistant": {
       "permissions": [
         "product:read",
@@ -1003,6 +1012,14 @@
     "STAFF-CAMPAIGN": {
       "roles": [
         "campaign_operator"
+      ],
+      "sites": [
+        "demo_shop"
+      ]
+    },
+    "STAFF-CONTENT": {
+      "roles": [
+        "content_operator"
       ],
       "sites": [
         "demo_shop"

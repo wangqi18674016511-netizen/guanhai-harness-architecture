@@ -9,9 +9,12 @@
 ```sh
 make demo
 make test
+make serve
 ```
 
 也可以直接运行 `python3 -m src.run_demo` 和 `python3 -m unittest discover -s tests -p "test_*.py" -v`。运行 Demo 会输出中文走读，并生成 [results/report.json](results/report.json)。
+
+启动 `make serve` 后，访问 [本地交互式看板](http://localhost:8765/web/)。也可以直接打开 [web/index.html](web/index.html)，通过页面选择 `results/report.json` 回放真实 Trace，再选择 `data/synthetic_fixtures.json` 启用沙盒和能力图谱。
 
 ## 场景
 
